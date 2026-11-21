@@ -37,21 +37,31 @@
   </header>
 
   <!-- ============ BEAMERWEERGAVE ============ -->
-  <main id="beamerView" class="relative">
-    <svg id="mapSvg" viewBox="0 0 1400 1000" preserveAspectRatio="xMidYMid meet" class="block w-full" style="height: calc(100vh - 58px)"></svg>
+  <main id="beamerView" class="relative flex">
+    <div class="relative flex-1 min-w-0">
+      <svg id="mapSvg" viewBox="0 0 1400 1000" preserveAspectRatio="xMidYMid meet" class="block w-full" style="height: calc(100vh - 58px)"></svg>
 
-    <!-- Klein klassement rechtsboven -->
-    <aside class="board">
-      <div class="board-title">🏆 Klassement</div>
-      <div id="beamerLeaderboard"></div>
-    </aside>
+      <!-- Klein klassement rechtsboven -->
+      <aside class="board">
+        <div class="board-title">🏆 Klassement</div>
+        <div id="beamerLeaderboard"></div>
+      </aside>
 
-    <!-- Legende linksonder -->
-    <div class="legend-box">
-      <div class="legend-title">Routes</div>
-      <div id="legendColors" class="flex flex-wrap gap-x-3 gap-y-1"></div>
-      <div class="text-[11px] text-slate-400 mt-1.5">Aantal blokjes = lengte in rendieren · gloed = eigenaar · 🦌 rijdt van stad naar stad op gekochte routes</div>
+      <!-- Legende linksonder -->
+      <div class="legend-box">
+        <div class="legend-title">Routes</div>
+        <div id="legendColors" class="flex flex-wrap gap-x-3 gap-y-1"></div>
+        <div class="text-[11px] text-slate-400 mt-1.5">Aantal blokjes = lengte in rendieren · gloed = eigenaar · 🦌 rijdt als een trein van stad naar stad op gekochte routes<br>Onder elke stad: <b class="text-amber-300">punten</b> · <b class="text-emerald-300">extra 🎁 per minuut</b> · 🏰 = aantal steden, ×… = prijsfactor volgende stad</div>
+      </div>
     </div>
+
+    <!-- Prijslijst naast het spelbord -->
+    <aside class="citypanel" style="height: calc(100vh - 58px)">
+      <div class="citypanel-title">🏰 Steden &amp; prijzen</div>
+      <div class="cp-head"><span>Stad</span><span>Punten</span><span>Prijs</span><span>🎁 / uitdeling</span></div>
+      <div id="cityPanelList" class="cp-list"></div>
+      <div class="cp-foot">Prijs = basisprijs · +<span id="cpStep">25</span>% per stad meer dan de ploeg met de minste steden</div>
+    </aside>
   </main>
 
   <!-- ============ BEHEERDERSWEERGAVE ============ -->
@@ -68,7 +78,7 @@
 
       <div class="panel p-5">
         <h2 class="panel-title text-amber-400 mb-1"><span>🦌</span> Routes</h2>
-        <p class="text-xs text-slate-400 mb-3">Een route verbindt twee steden en kan maar door één ploeg gekocht worden. De lengte (aantal rendieren) volgt de afstand in km. Punten = basispunten voor de lengte (2🦌=2p · 3🦌=4p · 4🦌=7p · 5🦌=10p · 6🦌=15p) × een bonus voor het aantal inwoners van de twee steden. Klik op het gekleurde vakje om de kleur van de route te wisselen.</p>
+        <p class="text-xs text-slate-400 mb-3">Een route verbindt twee naburige steden (een trein rijdt van stad naar stad) en kan maar door één ploeg genomen worden. <b class="text-emerald-300">Routes kosten zelf geen cadeautjes</b>: wie een route neemt, krijgt de steden aan beide uiteinden en betaalt hun prijs (enkel voor steden die de ploeg nog niet heeft). De lengte (aantal rendieren) volgt de afstand in km. Punten = basispunten voor de lengte (2🦌=2p · 3🦌=4p · 4🦌=7p · 5🦌=10p · 6🦌=15p) × een bonus voor het aantal inwoners van de twee steden. Klik op het gekleurde vakje om de kleur van de route te wisselen.</p>
 
         <div class="flex flex-wrap items-center gap-2 mb-3 p-2.5 rounded-lg bg-slate-950/50 border border-slate-700/60">
           <span class="text-xs text-slate-400">Nieuwe route:</span>
@@ -110,6 +120,12 @@
           <input id="popWeightInput" type="number" min="0" max="3" step="0.25" value="1" onchange="setPopWeight(this.value)" class="input w-20" title="0 = enkel lengte telt · 1 = tot ×2 voor routes tussen grote steden">
           <span class="text-xs text-slate-500">(0 = enkel lengte)</span>
         </div>
+        <div class="flex items-center gap-2 mt-3 text-sm">
+          <span class="text-slate-400">Stadsprijs stijgt met</span>
+          <input id="cityPriceStepInput" type="number" min="0" step="5" value="25" onchange="setCityPriceStep(this.value)" class="input w-20" title="Per stad die een ploeg meer heeft dan de ploeg met de minste steden">
+          <span class="text-slate-400">% per extra stad</span>
+        </div>
+        <p class="text-xs text-slate-500 mt-1">De ploeg met de minste steden is de maatstaf: heeft een ploeg 2 steden meer, dan kost elke stad voor hen +2 × dit percentage.</p>
         <p id="settingsInfo" class="text-xs text-slate-500 mt-3"></p>
       </div>
 
@@ -125,8 +141,14 @@
       <div class="panel p-5">
         <h2 class="panel-title text-sky-300 mb-3"><span>📜</span> Logboek</h2>
         <ul id="logList" class="text-xs space-y-1 max-h-48 overflow-y-auto text-slate-300"></ul>
-        <div class="mt-4 text-right">
-          <button onclick="resetGame()" class="text-xs text-rose-300 hover:text-rose-100 underline">Reset spel</button>
+      </div>
+
+      <div class="panel p-5 border-rose-500/40">
+        <h2 class="panel-title text-rose-400 mb-1"><span>↺</span> Resetten</h2>
+        <p class="text-xs text-slate-400 mb-3">Nieuwe ronde: alle steden en routes worden weer vrij en elke ploeg krijgt het startbudget terug (ploegen blijven). Volledige reset: alles terug naar de beginstand.</p>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="resetRound()" class="btn btn-amber">🔄 Nieuwe ronde (ploegen behouden)</button>
+          <button onclick="resetGame()" class="btn btn-rose">⚠️ Volledige reset</button>
         </div>
       </div>
     </section>

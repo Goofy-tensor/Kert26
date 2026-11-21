@@ -1,7 +1,7 @@
 // ==========================================================
 // 1. CONSTANTEN, PROJECTIE & DATA
 // ==========================================================
-const STORAGE_KEY = 'kerstspel_state_v4';
+const STORAGE_KEY = 'kerstspel_state_v5';
 const NS = 'http://www.w3.org/2000/svg';
 const MAP_W = 1400, MAP_H = 1000;
 const TEAM_COLORS = ['#f87171', '#34d399', '#60a5fa', '#fbbf24', '#c084fc', '#f472b6', '#2dd4bf', '#fb923c'];
@@ -38,58 +38,59 @@ function project(lon, lat) {
   return { x: 700 + (lon - 11) * 22, y: 500 + (52 - lat) * 30 };
 }
 
+// Gelijkmatig over Europa verdeeld (geen opeenhoping in het midden) en met evenwichtige niveaus per regio.
 // naam, lengte, breedte, niveau (1-5), labelrichting (l/r/t/b), inwoners (miljoen, ruwe schatting)
 const CITY_SEED = [
   ['Rovaniemi', 25.73, 66.5, 5, 'r', 0.06],
+  ['Umeå', 20.26, 63.83, 2, 'r', 0.13],
+  ['Trondheim', 10.4, 63.43, 2, 'l', 0.21],
   ['Helsinki', 24.94, 60.17, 3, 't', 0.66],
-  ['Tallinn', 24.75, 59.44, 1, 'r', 0.45],
-  ['Stockholm', 18.07, 59.33, 3, 'l', 0.98],
-  ['Oslo', 10.75, 59.91, 3, 'l', 0.70],
+  ['Oslo', 10.75, 59.91, 3, 'b', 0.70],
+  ['Stockholm', 18.07, 59.33, 3, 'r', 0.98],
   ['Bergen', 5.32, 60.39, 1, 'l', 0.29],
-  ['Göteborg', 11.97, 57.71, 1, 'l', 0.58],
-  ['Kopenhagen', 12.57, 55.68, 3, 'r', 0.65],
+  ['Kopenhagen', 12.57, 55.68, 3, 'l', 0.65],
   ['Riga', 24.1, 56.95, 2, 'r', 0.60],
-  ['Vilnius', 25.28, 54.69, 1, 'r', 0.58],
-  ['Minsk', 27.56, 53.9, 2, 'r', 2.0],
   ['Sint-Petersburg', 30.3, 59.93, 3, 'r', 5.6],
+  ['Minsk', 27.56, 53.9, 2, 'r', 2.0],
+  ['Gdańsk', 18.65, 54.35, 1, 'r', 0.47],
   ['Kiev', 30.52, 50.45, 3, 'r', 2.9],
   ['Warschau', 21.01, 52.23, 3, 'r', 1.8],
-  ['Krakau', 19.94, 50.06, 2, 'r', 0.78],
-  ['Berlijn', 13.4, 52.52, 4, 'r', 3.7],
-  ['Hamburg', 9.99, 53.55, 2, 'l', 1.9],
-  ['Amsterdam', 4.9, 52.37, 3, 't', 0.92],
-  ['Brussel', 4.35, 50.85, 3, 'l', 1.2],
-  ['Keulen', 6.96, 50.94, 2, 'r', 1.1],
+  ['Lviv', 24.03, 49.84, 2, 'r', 0.72],
+  ['Odessa', 30.72, 46.48, 2, 'r', 1.0],
+  ['Berlijn', 13.4, 52.52, 3, 'r', 3.7],
+  ['München', 11.58, 48.14, 2, 'l', 1.5],
+  ['Praag', 14.42, 50.08, 2, 'r', 1.3],
+  ['Brussel', 4.35, 50.85, 3, 'r', 1.2],
   ['Londen', -0.13, 51.51, 4, 'l', 9.0],
-  ['Manchester', -2.24, 53.48, 2, 'l', 0.55],
-  ['Edinburgh', -3.19, 55.95, 2, 'l', 0.53],
+  ['Manchester', -2.24, 53.48, 2, 'r', 0.55],
+  ['Edinburgh', -3.19, 55.95, 2, 'r', 0.53],
   ['Dublin', -6.26, 53.35, 2, 'l', 0.55],
-  ['Parijs', 2.35, 48.86, 4, 'l', 2.1],
-  ['Bordeaux', -0.58, 44.84, 1, 'l', 0.26],
-  ['Lyon', 4.84, 45.76, 2, 'l', 0.52],
+  ['Parijs', 2.35, 48.86, 4, 'b', 2.1],
+  ['Brest', -4.49, 48.39, 1, 'l', 0.14],
+  ['Bordeaux', -0.58, 44.84, 2, 'l', 0.26],
+  ['Lyon', 4.84, 45.76, 2, 't', 0.52],
   ['Marseille', 5.37, 43.3, 2, 'r', 0.87],
-  ['Praag', 14.42, 50.08, 3, 'b', 1.3],
-  ['Wenen', 16.37, 48.21, 3, 'r', 2.0],
-  ['Boedapest', 19.04, 47.5, 3, 'r', 1.7],
-  ['München', 11.58, 48.14, 2, 'r', 1.5],
-  ['Zürich', 8.54, 47.38, 2, 'l', 0.42],
-  ['Milaan', 9.19, 45.46, 2, 'b', 1.4],
-  ['Venetië', 12.33, 45.44, 2, 'b', 0.26],
-  ['Zagreb', 15.98, 45.81, 1, 'b', 0.77],
-  ['Rome', 12.5, 41.9, 4, 'r', 2.8],
-  ['Napels', 14.27, 40.85, 2, 'r', 0.96],
+  ['Lissabon', -9.14, 38.72, 3, 'r', 0.55],
+  ['Porto', -8.61, 41.15, 1, 'r', 0.23],
+  ['Madrid', -3.7, 40.42, 3, 'r', 3.3],
+  ['Bilbao', -2.93, 43.26, 1, 'r', 0.35],
   ['Barcelona', 2.17, 41.39, 3, 'r', 1.6],
   ['Valencia', -0.38, 39.47, 2, 'r', 0.80],
-  ['Madrid', -3.7, 40.42, 3, 'l', 3.3],
-  ['Sevilla', -5.98, 37.39, 2, 'l', 0.68],
-  ['Lissabon', -9.14, 38.72, 3, 'l', 0.55],
-  ['Porto', -8.61, 41.15, 1, 'l', 0.23],
-  ['Belgrado', 20.46, 44.79, 2, 'r', 1.4],
+  ['Sevilla', -5.98, 37.39, 2, 'r', 0.68],
+  ['Milaan', 9.19, 45.46, 3, 'r', 1.4],
+  ['Rome', 12.5, 41.9, 4, 'b', 2.8],
+  ['Bari', 16.87, 41.12, 2, 'b', 0.32],
+  ['Palermo', 13.36, 38.12, 2, 'r', 0.64],
+  ['Cagliari', 9.12, 39.22, 1, 'b', 0.15],
+  ['Wenen', 16.37, 48.21, 2, 'r', 2.0],
+  ['Zagreb', 15.98, 45.81, 1, 't', 0.77],
+  ['Belgrado', 20.46, 44.79, 2, 'b', 1.4],
   ['Boekarest', 26.1, 44.43, 3, 'r', 1.8],
-  ['Sofia', 23.32, 42.7, 2, 'b', 1.3],
-  ['Thessaloniki', 22.94, 40.64, 1, 'l', 0.32],
+  ['Sofia', 23.32, 42.7, 2, 'r', 1.3],
+  ['Tirana', 19.82, 41.33, 1, 'r', 0.42],
   ['Athene', 23.73, 37.98, 3, 'l', 0.64],
-  ['Istanbul', 28.98, 41.01, 3, 'r', 15.5]
+  ['Istanbul', 28.98, 41.01, 3, 'r', 15.5],
+  ['Izmir', 27.14, 38.42, 1, 'r', 0.30]
 ];
 
 // ==========================================================
@@ -155,7 +156,7 @@ function buildDefaultState() {
   });
 
   return {
-    settings: { autoIncome: true, intervalMin: 5, nextIncomeAt: Date.now() + 5 * 60000, startGifts: 30, popWeight: 1 },
+    settings: { autoIncome: true, intervalMin: 5, nextIncomeAt: Date.now() + 5 * 60000, startGifts: 30, popWeight: 1, cityPriceStep: 0.25 },
     routePointsMap: { 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 },
     teams: [
       { id: 1, name: 'De Vliegende Rendieren', gifts: 30, color: TEAM_COLORS[0] },
@@ -212,7 +213,31 @@ function routeMult(r) {
 }
 
 const routePts = r => Math.round(routeBase(r) * routeMult(r));
-const routePrice = r => Math.max(2, Math.round(r.length * 3 * (1 + (routeMult(r) - 1) / 2)));
+
+// ---------- Stadsprijzen ----------
+// Routes zijn gratis. Wie een route koopt, krijgt de steden aan beide uiteinden en betaalt hun prijs.
+// Hoe meer steden een ploeg heeft ten opzichte van de ploeg met de MINSTE steden, hoe duurder elke volgende stad.
+const cityCount = teamId => state.cities.filter(c => c.owners.includes(teamId)).length;
+function minCityCount() { return state.teams.length ? Math.min(...state.teams.map(t => cityCount(t.id))) : 0; }
+function priceMult(team, extra = 0) {
+  const surplus = Math.max(0, cityCount(team.id) + extra - minCityCount());
+  return 1 + (state.settings.cityPriceStep ?? 0.25) * surplus;
+}
+const cityPriceFor = (city, team, extra = 0) => Math.max(1, Math.round(city.price * priceMult(team, extra)));
+
+// Wat kost een route voor deze ploeg? Enkel de steden die de ploeg nog niet bezit.
+function routePurchase(r, team) {
+  const missing = [getCity(r.a), getCity(r.b)].filter(c => c && !c.owners.includes(team.id))
+    .sort((x, y) => y.price - x.price);
+  let cost = 0;
+  const items = missing.map((c, i) => { const price = cityPriceFor(c, team, i); cost += price; return { city: c, price }; });
+  return { items, cost };
+}
+
+// Opbrengst van een stad: punten en extra cadeautjes per minuut
+const fmt1 = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
+const cityPerMin = c => c.baseIncome * c.level / (state.settings.intervalMin || 5);
+const cityInfo = c => `${c.basePoints * c.level}p · +${fmt1(cityPerMin(c))}🎁/min`;
 const routeKm = r => { const a = getCity(r.a), b = getCity(r.b); return a && b ? Math.round(geoKm(a, b) / 10) * 10 : 0; };
 
 function addLog(msg) {
@@ -296,6 +321,11 @@ function setStartGifts(v) {
   if (n >= 0) { state.settings.startGifts = n; saveState(); }
 }
 
+function setCityPriceStep(v) {
+  const n = parseFloat(String(v).replace(',', '.')) / 100;
+  if (n >= 0) { state.settings.cityPriceStep = n; addLog(`Prijsstijging per extra stad ingesteld op ${Math.round(n * 100)}%`); saveState(); }
+}
+
 function setPopWeight(v) {
   const n = parseFloat(String(v).replace(',', '.'));
   if (n >= 0) { state.settings.popWeight = n; addLog(`Bevolkingsbonus ingesteld op ${n}`); saveState(); }
@@ -308,12 +338,13 @@ function assignCity(cityId, teamId) {
   const city = getCity(cityId), team = getTeam(teamId);
   if (!city || !team) return;
   if (city.owners.includes(teamId)) { showToast(`${esc(team.name)} bezit ${esc(city.name)} al.`, 3000, true); return; }
-  if (!canPay(team, city.price)) return;
-  team.gifts -= city.price;
+  const price = cityPriceFor(city, team);
+  if (!canPay(team, price)) return;
+  team.gifts -= price;
   city.owners.push(teamId);
-  addLog(`${team.name} koopt ${city.name} voor ${city.price} 🎁`);
+  addLog(`${team.name} koopt ${city.name} voor ${price} 🎁`);
   saveState();
-  showToast(`🏰 <b>${esc(team.name)}</b> koopt ${esc(city.name)} (−${city.price} 🎁)`, 3500);
+  showToast(`🏰 <b>${esc(team.name)}</b> koopt ${esc(city.name)} (−${price} 🎁)`, 3500);
 }
 
 function removeCityOwner(cityId, teamId) {
@@ -389,13 +420,18 @@ function buyRoute(routeId) {
   if (!r) return;
   if (!teamId) { showToast('Kies eerst een ploeg.', 2500, true); return; }
   if (r.owner) { showToast('Deze route is al in bezit van een andere ploeg.', 3000, true); return; }
-  const team = getTeam(teamId), price = routePrice(r);
-  if (!team || !canPay(team, price)) return;
-  team.gifts -= price;
+  const team = getTeam(teamId);
+  if (!team) return;
+  const { items, cost } = routePurchase(r, team);
+  if (!canPay(team, cost)) return;
+  team.gifts -= cost;
   r.owner = teamId; r.done = false;
-  addLog(`${team.name} koopt route ${routeName(r)} voor ${price} 🎁`);
+  items.forEach(it => it.city.owners.push(team.id));
+  const got = items.length ? items.map(it => `${it.city.name} (${it.price}🎁)`).join(' + ') : 'geen nieuwe steden';
+  addLog(`${team.name} neemt route ${routeName(r)}: ${got}, totaal ${cost} 🎁`);
   saveState();
-  showToast(`🚂 <b>${esc(team.name)}</b> koopt ${esc(routeName(r))} (−${price} 🎁)`, 3500);
+  showToast(`🚂 <b>${esc(team.name)}</b> neemt ${esc(routeName(r))}<br>` +
+    (items.length ? `Nieuwe stad${items.length > 1 ? 'en' : ''}: ${items.map(it => `${esc(it.city.name)} <span class="text-amber-300">−${it.price} 🎁</span>`).join(' · ')}` : 'Beide steden waren al van deze ploeg (gratis)'), 4500);
 }
 
 function completeRoute(routeId) {
@@ -423,10 +459,25 @@ function cycleRouteColor(routeId) {
   saveState();
 }
 
+// Een trein rijdt van stad naar stad: er mag geen derde stad op de lijn liggen.
+function cityOnLine(aId, bId) {
+  const pa = cityPos(getCity(aId)), pb = cityPos(getCity(bId));
+  const dx = pb.x - pa.x, dy = pb.y - pa.y, len2 = dx * dx + dy * dy || 1;
+  return state.cities.find(c => {
+    if (c.id === aId || c.id === bId) return false;
+    const p = cityPos(c);
+    const t = ((p.x - pa.x) * dx + (p.y - pa.y) * dy) / len2;
+    if (t <= 0.05 || t >= 0.95) return false;
+    return Math.hypot(pa.x + t * dx - p.x, pa.y + t * dy - p.y) < 16;
+  });
+}
+
 function addRoute() {
   const a = parseInt($('newRouteA').value), b = parseInt($('newRouteB').value);
   if (!a || !b || a === b) { showToast('Kies twee verschillende steden.', 3000, true); return; }
   if (state.routes.some(r => (r.a === a && r.b === b) || (r.a === b && r.b === a))) { showToast('Deze route bestaat al.', 3000, true); return; }
+  const between = cityOnLine(a, b);
+  if (between) { showToast(`🚂 Een trein rijdt van stad naar stad: <b>${esc(between.name)}</b> ligt op deze lijn. Maak twee aparte routes.`, 5000, true); return; }
   const manual = parseInt($('newRouteLen').value);
   const len = manual ? Math.min(6, Math.max(2, manual)) : lengthFromKm(geoKm(getCity(a), getCity(b)));
   const id = state.routes.length ? Math.max(...state.routes.map(r => r.id)) + 1 : 1;
@@ -468,10 +519,25 @@ function removeTeam(teamId) {
   saveState();
 }
 
+// Volledige reset: ploegen, steden, routes en instellingen terug naar de beginstand
 function resetGame() {
-  if (!confirm('Alles resetten naar de beginstand?')) return;
+  if (!confirm('Alles resetten naar de beginstand? Ook de ploegen worden vervangen door de standaardploegen.')) return;
   state = buildDefaultState();
   saveState();
+  showToast('↺ Spel volledig gereset', 3000);
+}
+
+// Nieuwe ronde: ploegen en instellingen blijven, maar alle steden/routes zijn weer vrij en iedereen start opnieuw
+function resetRound() {
+  if (!confirm('Nieuwe ronde starten? Alle steden en routes worden vrijgegeven en iedere ploeg krijgt opnieuw het startbudget. Ploegen blijven bestaan.')) return;
+  state.cities.forEach(c => { c.owners = []; c.level = 1; });
+  state.routes.forEach(r => { r.owner = null; r.done = false; });
+  state.teams.forEach(t => { t.gifts = state.settings.startGifts; });
+  state.settings.nextIncomeAt = Date.now() + state.settings.intervalMin * 60000;
+  state.log = [];
+  addLog('Nieuwe ronde gestart');
+  saveState();
+  showToast('↺ Nieuwe ronde: alles is weer vrij', 3000);
 }
 
 // ==========================================================
@@ -546,7 +612,7 @@ function renderMap() {
     const g = routeGeom(r); if (!g) return '';
     const d = `M${g.a.x.toFixed(1)} ${g.a.y.toFixed(1)}L${g.b.x.toFixed(1)} ${g.b.y.toFixed(1)}`;
     const col = routeColor(r).c, L = r.length;
-    const tip = `${routeName(r)} · ${routeKm(r)} km · ${L} rendieren · ${routePts(r)} punten (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · ${routePrice(r)} 🎁`;
+    const tip = `${routeName(r)} · ${routeKm(r)} km · ${L} rendieren · ${routePts(r)} punten (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · gratis, je betaalt de steden`;
     // pathLength = L*10 en dasharray "8 2" geeft exact L blokjes (wagons)
     const segs = (w, op) => `<path d="${d}" pathLength="${L * 10}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${op}" stroke-dasharray="8 2" stroke-linecap="butt"/>`;
     const team = r.owner ? getTeam(r.owner) : null;
@@ -570,9 +636,10 @@ function renderMap() {
   citiesLayer.innerHTML = state.cities.map(c => {
     const p = cityPos(c);
     const owners = c.owners.map(getTeam).filter(Boolean);
-    const cfg = { r: [13, 4, 'start'], l: [-13, 4, 'end'], b: [0, 22, 'middle'], t: [0, -14, 'middle'] }[c.label || 'r'];
+    // [dx, y naam, y info, anker]
+    const cfg = { r: [13, -1, 11, 'start'], l: [-13, -1, 11, 'end'], b: [0, 25, 37, 'middle'], t: [0, -27, -15, 'middle'] }[c.label || 'r'];
     const n = owners.length;
-    const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — prijs ${c.price}🎁 · ${c.basePoints * c.level} punten · +${c.baseIncome * c.level}🎁 per uitdeling · level ${c.level}` +
+    const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — basisprijs ${c.price}🎁 · ${c.basePoints * c.level} punten · +${c.baseIncome * c.level}🎁 per uitdeling (${fmt1(cityPerMin(c))}🎁/min) · level ${c.level}` +
       (n ? ` · eigenaars: ${owners.map(o => o.name).join(', ')}` : '');
 
     // Ring verdeeld in de kleuren van de eigenaars
@@ -587,7 +654,8 @@ function renderMap() {
         ${ring}
         <circle cx="${p.x}" cy="${p.y}" r="7.6" fill="#07131f"/>
         <text x="${p.x}" y="${p.y + 3.6}" text-anchor="middle" font-size="10" font-weight="900" fill="${n ? '#fbbf24' : '#94a3b8'}">${c.level}</text>
-        <text class="city-label ${n ? 'owned' : ''}" x="${p.x + cfg[0]}" y="${p.y + cfg[1]}" text-anchor="${cfg[2]}">${esc(c.name)}</text>
+        <text class="city-label ${n ? 'owned' : ''}" x="${p.x + cfg[0]}" y="${p.y + cfg[1]}" text-anchor="${cfg[3]}">${esc(c.name)}</text>
+        <text class="city-info" x="${p.x + cfg[0]}" y="${p.y + cfg[2]}" text-anchor="${cfg[3]}">${cityInfo(c)}</text>
       </g>`;
   }).join('');
 }
@@ -710,6 +778,7 @@ function render() {
   pruneFlights();
   renderMap();
   renderBeamerLeaderboard();
+  renderCityPanel();
   renderLegend();
   renderSettings();
   renderAdminTeams();
@@ -731,8 +800,40 @@ function renderBeamerLeaderboard() {
       <span class="truncate font-bold">${esc(t.name)}</span>
       <span class="pts">${getTeamPoints(t.id)}p</span>
       <span class="gifts">🎁${t.gifts}</span>
+      <span class="cities" title="Aantal steden · prijsfactor voor de volgende stad">🏰${cityCount(t.id)}${priceMult(t) > 1 ? ` ×${fmt1(priceMult(t))}` : ''}</span>
     </div>`).join('');
 }
+
+// Prijslijst naast het bord (scrolt vanzelf, pauzeert bij muis/aanraking)
+function renderCityPanel() {
+  const box = $('cityPanelList');
+  if (!box) return;
+  const step = $('cpStep'); if (step) step.textContent = Math.round((state.settings.cityPriceStep ?? 0.25) * 100);
+  const sorted = [...state.cities].sort((a, b) => (b.basePoints * b.level) - (a.basePoints * a.level) || a.price - b.price || a.name.localeCompare(b.name));
+  box.innerHTML = sorted.map(c => {
+    const owners = c.owners.map(getTeam).filter(Boolean);
+    return `<div class="cp-row ${owners.length ? 'owned' : ''}">
+      <span class="cp-name">${owners.map(t => `<i class="cp-dot" style="background:${t.color}"></i>`).join('')}<b>${esc(c.name)}</b></span>
+      <span class="cp-pts">${c.basePoints * c.level}p</span>
+      <span class="cp-price">${c.price}🎁</span>
+      <span class="cp-gift">+${c.baseIncome * c.level}<small>${fmt1(cityPerMin(c))}/min</small></span>
+    </div>`;
+  }).join('');
+}
+
+let cpPauseUntil = 0;
+(function initCityPanelScroll() {
+  const box = $('cityPanelList');
+  if (!box) return;
+  ['mouseenter', 'wheel', 'touchstart'].forEach(ev => box.addEventListener(ev, () => { cpPauseUntil = Date.now() + 6000; }, { passive: true }));
+  setInterval(() => {
+    if (!isBeamerMode || document.hidden || Date.now() < cpPauseUntil) return;
+    if (box.scrollTop + box.clientHeight >= box.scrollHeight - 1) {
+      cpPauseUntil = Date.now() + 3000;
+      setTimeout(() => { box.scrollTop = 0; }, 3000);
+    } else box.scrollTop += 1;
+  }, 45);
+})();
 
 function renderLegend() {
   const box = $('legendColors');
@@ -748,6 +849,8 @@ function renderSettings() {
   if (si && document.activeElement !== si) si.value = s.startGifts;
   const pw = $('popWeightInput');
   if (pw && document.activeElement !== pw) pw.value = s.popWeight ?? 1;
+  const ps = $('cityPriceStepInput');
+  if (ps && document.activeElement !== ps) ps.value = Math.round((s.cityPriceStep ?? 0.25) * 100);
   const btn = $('autoToggleBtn');
   if (btn) {
     btn.textContent = `Automatisch: ${s.autoIncome ? 'aan' : 'uit'}`;
@@ -755,7 +858,7 @@ function renderSettings() {
   }
   const info = $('settingsInfo');
   if (info) info.textContent = s.autoIncome
-    ? `Elke ${s.intervalMin} min krijgt elke eigenaar de productie (basis × level) van zijn steden.`
+    ? `Elke ${s.intervalMin} min krijgt elke eigenaar de productie (basis × level) van zijn steden. Een stad kost +${Math.round((s.cityPriceStep ?? 0.25) * 100)}% per stad die een ploeg méér heeft dan de ploeg met de minste steden (nu ${minCityCount()}).`
     : 'Automatische uitdeling staat uit: gebruik “Nu uitdelen”.';
 }
 
@@ -776,6 +879,7 @@ function renderAdminTeams() {
           <div class="text-xs text-slate-400 mt-1">
             Steden (${cities.length}): <span class="text-amber-200">${cities.map(c => esc(c.name)).join(', ') || '—'}</span>
             · Routes: <span class="text-indigo-300">${routes.length}</span>
+            · Volgende stad: <span class="text-rose-300">×${fmt1(priceMult(t))}</span>
           </div>
         </div>
         <div class="flex items-center gap-3">
@@ -796,6 +900,18 @@ function renderAdminTeams() {
           <button onclick="removeTeam(${t.id})" class="text-rose-400 hover:text-rose-200 font-black" title="Ploeg verwijderen">×</button>
         </div>
       </div>`;
+  }).join('');
+}
+
+function cityTeamOptions(c) {
+  return `<option value="">Geef aan ploeg… (prijs per ploeg)</option>` +
+    state.teams.filter(t => !c.owners.includes(t.id)).map(t => `<option value="${t.id}">${esc(t.name)} · ${cityPriceFor(c, t)}🎁</option>`).join('');
+}
+
+function routeTeamOptions(r) {
+  return `<option value="">Neem route voor…</option>` + state.teams.map(t => {
+    const { cost } = routePurchase(r, t);
+    return `<option value="${t.id}">${esc(t.name)} · ${cost}🎁${t.gifts < cost ? ' ✖' : ''}</option>`;
   }).join('');
 }
 
@@ -822,9 +938,9 @@ function renderAdminCities() {
               <button onclick="removeCity(${c.id})" class="text-xs text-rose-400 hover:text-rose-200 ml-1">🗑</button>
             </div>
             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3">
-              <span>Prijs <b class="text-amber-300">${c.price}🎁</b></span>
+              <span>Basisprijs <b class="text-amber-300">${c.price}🎁</b></span>
               <span>Punten <b class="text-amber-300">${c.basePoints * c.level}p</b></span>
-              <span>Productie <b class="text-emerald-300">+${c.baseIncome * c.level}🎁</b></span>
+              <span>Productie <b class="text-emerald-300">+${c.baseIncome * c.level}🎁</b> (<b class="text-emerald-300">+${fmt1(cityPerMin(c))}/min</b>)</span>
               <span>Inwoners <b class="text-sky-300">${c.pop ?? '?'} mln</b></span>
             </div>
           </div>
@@ -835,7 +951,7 @@ function renderAdminCities() {
           ${owners || '<span class="italic text-slate-500">nog geen</span>'}
         </div>
         <div class="flex items-center gap-2">
-          <select id="assignSelect-${c.id}" class="input flex-1">${teamOptions(`Verkoop aan ploeg… (−${c.price}🎁)`)}</select>
+          <select id="assignSelect-${c.id}" class="input flex-1">${cityTeamOptions(c)}</select>
           <button onclick="assignCity(${c.id}, $('assignSelect-${c.id}').value)" class="btn btn-emerald">Koop</button>
         </div>
         <div class="flex items-center gap-2">
@@ -878,7 +994,7 @@ function renderAdminRoutes() {
           ${colorChip(r)}
           <div>
             <b>${esc(routeName(r))}</b>
-            <div class="text-xs text-slate-400">${routeColor(r).n} · ${routeKm(r)} km · ${r.length}🦌 · <span class="text-amber-300">+${routePts(r)}p</span> (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · ${routePrice(r)}🎁</div>
+            <div class="text-xs text-slate-400">${routeColor(r).n} · ${routeKm(r)} km · ${r.length}🦌 · <span class="text-amber-300">+${routePts(r)}p</span> (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · <span class="text-emerald-300">gratis</span></div>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -887,8 +1003,8 @@ function renderAdminRoutes() {
             <button onclick="completeRoute(${r.id})" class="btn ${r.done ? 'btn-ghost' : 'btn-amber'}">${r.done ? '↩ Heropen' : '✔ Voltooid'}</button>
             <button onclick="releaseRoute(${r.id})" class="btn btn-ghost">Vrijgeven</button>
           ` : `
-            <select id="routeBuy-${r.id}" class="input">${teamOptions('Koop voor…')}</select>
-            <button onclick="buyRoute(${r.id})" class="btn btn-emerald">Koop</button>
+            <select id="routeBuy-${r.id}" class="input">${routeTeamOptions(r)}</select>
+            <button onclick="buyRoute(${r.id})" class="btn btn-emerald">Neem route</button>
           `}
           <button onclick="removeRoute(${r.id})" class="text-rose-400 hover:text-rose-200 font-black">×</button>
         </div>

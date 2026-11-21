@@ -93,7 +93,7 @@ input[type="color"] { width: 26px; height: 26px; padding: 0; border: none; backg
 
 /* ---------- Klassement rechtsboven ---------- */
 .board {
-  position: absolute; top: 12px; right: 12px; width: 270px;
+  position: absolute; top: 12px; right: 12px; width: 310px;
   max-height: 46vh; overflow-y: auto;
   background: rgba(7, 19, 31, .82);
   border: 1px solid var(--line);
@@ -104,17 +104,18 @@ input[type="color"] { width: 26px; height: 26px; padding: 0; border: none; backg
 }
 .board-title { font-weight: 900; font-size: .8rem; color: #fcd34d; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem; }
 .board-row {
-  display: grid; grid-template-columns: 22px 10px 1fr auto auto; gap: .4rem; align-items: center;
+  display: grid; grid-template-columns: 22px 10px 1fr auto auto auto; gap: .4rem; align-items: center;
   padding: .22rem .1rem; font-size: .8rem; border-top: 1px solid rgba(148, 163, 184, .1);
 }
 .board-row:first-of-type { border-top: none; }
 .board-row .pts { color: #fcd34d; font-weight: 900; }
 .board-row .gifts { color: #6ee7b7; font-weight: 800; font-size: .72rem; }
+.board-row .cities { color: #fda4af; font-weight: 800; font-size: .72rem; white-space: nowrap; }
 .board-dot { width: 10px; height: 10px; border-radius: 50%; }
 
 /* ---------- Legende linksonder ---------- */
 .legend-box {
-  position: absolute; left: 12px; bottom: 12px; max-width: 330px;
+  position: absolute; left: 12px; bottom: 12px; max-width: 380px;
   background: rgba(7, 19, 31, .82);
   border: 1px solid var(--line);
   border-radius: .9rem; padding: .55rem .7rem;
@@ -132,6 +133,12 @@ input[type="color"] { width: 26px; height: 26px; padding: 0; border: none; backg
   stroke: #07131f; stroke-width: 3.5px; stroke-linejoin: round;
 }
 .city-label.owned { fill: #fde68a; }
+.city-info {
+  font: 800 10px 'Nunito', sans-serif;
+  fill: #a7f3d0;
+  paint-order: stroke;
+  stroke: #07131f; stroke-width: 3px; stroke-linejoin: round;
+}
 .route-glow { filter: drop-shadow(0 0 4px currentColor); }
 
 /* Route-kleurvakje in beheer */
@@ -172,3 +179,26 @@ header.sticky { position: sticky; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+/* ---------- Prijslijst naast het bord ---------- */
+.citypanel {
+  width: 330px; flex: none; display: flex; flex-direction: column;
+  background: rgba(7, 19, 31, .88);
+  border-left: 1px solid var(--line);
+  backdrop-filter: blur(6px);
+}
+.citypanel-title { padding: .6rem .8rem .3rem; font-weight: 900; font-size: .85rem; color: #fcd34d; letter-spacing: .08em; text-transform: uppercase; }
+.cp-head, .cp-row { display: grid; grid-template-columns: 1fr 52px 48px 70px; gap: .35rem; align-items: center; padding: .3rem .8rem; }
+.cp-head { font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; border-bottom: 1px solid var(--line); }
+.cp-head span:not(:first-child), .cp-row span:not(:first-child) { text-align: right; }
+.cp-list { flex: 1; overflow-y: auto; }
+.cp-row { font-size: .8rem; border-bottom: 1px solid rgba(148, 163, 184, .08); }
+.cp-row.owned { background: rgba(251, 191, 36, .06); }
+.cp-name { display: flex; align-items: center; gap: .3rem; font-weight: 800; min-width: 0; }
+.cp-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.cp-pts { color: #fcd34d; font-weight: 900; }
+.cp-price { color: #fda4af; font-weight: 900; }
+.cp-gift { color: #6ee7b7; font-weight: 900; }
+.cp-gift small { display: block; color: #94a3b8; font-weight: 700; font-size: .62rem; line-height: 1; }
+.cp-foot { padding: .4rem .8rem; font-size: .65rem; color: #94a3b8; border-top: 1px solid var(--line); }
