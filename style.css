@@ -1,29 +1,174 @@
-@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap');
+
+:root {
+  --bg-1: #07131f;
+  --bg-2: #0d2233;
+  --panel: rgba(15, 30, 46, 0.82);
+  --line: rgba(148, 163, 184, 0.18);
+}
 
 body {
   font-family: 'Nunito', sans-serif;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgba(16, 185, 129, 0.16), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(244, 63, 94, 0.12), transparent 60%),
+    linear-gradient(180deg, var(--bg-1), var(--bg-2));
+  background-attachment: fixed;
   user-select: none;
 }
 
-/* Goud effect voor titels en podium */
-.gold-glow {
-  text-shadow: 0 0 12px rgba(251, 191, 36, 0.6);
+/* ---------- Layout ---------- */
+.app-header {
+  background: rgba(6, 20, 30, 0.88);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.app-header::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
+  background: repeating-linear-gradient(90deg, #ef4444 0 24px, #fbbf24 24px 48px, #10b981 48px 72px);
+  opacity: .8;
 }
 
-/* Mooiere scrollbars */
-::-webkit-scrollbar {
-  width: 8px;
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(6px);
+}
+.panel-title { display: flex; align-items: center; gap: .5rem; font-weight: 800; font-size: 1.1rem; }
+
+.row {
+  background: rgba(2, 10, 18, 0.55);
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+  padding: .65rem .8rem;
 }
 
-::-webkit-scrollbar-track {
-  background: #0f172a;
+.chip {
+  display: flex; align-items: center; gap: .5rem;
+  padding: .3rem .8rem; border-radius: 999px;
+  background: rgba(251, 191, 36, 0.08);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+}
+.chip.urgent #countdown { color: #fb7185; animation: pulse 1s infinite; }
+
+/* ---------- Knoppen & inputs ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .4rem .75rem; border-radius: .6rem;
+  font-weight: 800; font-size: .8rem; color: #fff;
+  transition: transform .08s, filter .15s;
+}
+.btn:hover { filter: brightness(1.12); }
+.btn:active { transform: scale(.96); }
+.btn-amber   { background-image: linear-gradient(#fbbf24, #f59e0b); color: #1c1002; }
+.btn-emerald { background: #047857; }
+.btn-rose    { background: #be123c; }
+.btn-indigo  { background: #4f46e5; }
+.btn-ghost   { background: rgba(51, 65, 85, .7); border: 1px solid var(--line); }
+.btn-mini    { padding: .15rem .45rem; font-size: .7rem; border-radius: .4rem; background: rgba(51, 65, 85, .9); }
+.btn-mini.plus:hover  { background: #059669; }
+.btn-mini.minus:hover { background: #e11d48; }
+
+.input {
+  background: rgba(2, 10, 18, .8);
+  border: 1px solid #334155;
+  border-radius: .5rem;
+  padding: .3rem .5rem; font-size: .8rem; color: #e2e8f0;
+}
+.input:focus { outline: 2px solid rgba(251, 191, 36, .5); }
+input[type="color"] { width: 26px; height: 26px; padding: 0; border: none; background: none; cursor: pointer; border-radius: 50%; }
+
+.badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-size: .7rem; font-weight: 700;
+  padding: .1rem .5rem; border-radius: 999px;
+  border: 1px solid currentColor;
 }
 
-::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 4px;
-}
+.gold-glow { text-shadow: 0 0 14px rgba(251, 191, 36, .55); }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+/* ---------- Klassement rechtsboven ---------- */
+.board {
+  position: absolute; top: 12px; right: 12px; width: 270px;
+  max-height: 46vh; overflow-y: auto;
+  background: rgba(7, 19, 31, .82);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  padding: .55rem .6rem;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .4);
 }
+.board-title { font-weight: 900; font-size: .8rem; color: #fcd34d; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .35rem; }
+.board-row {
+  display: grid; grid-template-columns: 22px 10px 1fr auto auto; gap: .4rem; align-items: center;
+  padding: .22rem .1rem; font-size: .8rem; border-top: 1px solid rgba(148, 163, 184, .1);
+}
+.board-row:first-of-type { border-top: none; }
+.board-row .pts { color: #fcd34d; font-weight: 900; }
+.board-row .gifts { color: #6ee7b7; font-weight: 800; font-size: .72rem; }
+.board-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+/* ---------- Legende linksonder ---------- */
+.legend-box {
+  position: absolute; left: 12px; bottom: 12px; max-width: 330px;
+  background: rgba(7, 19, 31, .82);
+  border: 1px solid var(--line);
+  border-radius: .9rem; padding: .55rem .7rem;
+  backdrop-filter: blur(6px);
+}
+.legend-title { font-weight: 900; font-size: .7rem; color: #94a3b8; letter-spacing: .08em; text-transform: uppercase; margin-bottom: .3rem; }
+.legend-item { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700; }
+.legend-item i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+
+/* ---------- Kaart ---------- */
+.city-label {
+  font: 800 12px 'Nunito', sans-serif;
+  fill: #f1f5f9;
+  paint-order: stroke;
+  stroke: #07131f; stroke-width: 3.5px; stroke-linejoin: round;
+}
+.city-label.owned { fill: #fde68a; }
+.route-glow { filter: drop-shadow(0 0 4px currentColor); }
+
+/* Route-kleurvakje in beheer */
+.rc {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 6px; cursor: pointer;
+  background: rgba(2, 10, 18, .8); border: 1px solid #334155;
+}
+.rc i { display: block; width: 9px; height: 14px; border-radius: 2px; }
+
+/* ---------- Toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  background: rgba(6, 30, 22, .97);
+  border: 1px solid #fbbf24; color: #fef3c7;
+  padding: .8rem 1.3rem; border-radius: 1rem; z-index: 100;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, .5);
+  max-width: 90vw; font-weight: 700; text-align: center;
+  animation: toastIn .3s ease;
+}
+.toast.error { background: rgba(60, 10, 20, .97); border-color: #fb7185; color: #ffe4e6; }
+.toast.hidden { display: none; }
+
+/* ---------- Sneeuw ---------- */
+#snow { position: fixed; inset: 0; pointer-events: none; z-index: 1; overflow: hidden; }
+#snow i {
+  position: absolute; top: -10px; border-radius: 50%;
+  background: rgba(255, 255, 255, .7);
+  animation: fall linear infinite;
+}
+header, main, .toast { position: relative; z-index: 2; }
+header.sticky { position: sticky; }
+
+@keyframes fall { to { transform: translateY(105vh) translateX(30px); } }
+@keyframes pulse { 50% { opacity: .45; } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 14px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #475569; }

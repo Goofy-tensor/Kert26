@@ -3,121 +3,137 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kerstspel Beheer & Scorebord - Plus 13</title>
-  <!-- Tailwind CSS via CDN -->
+  <title>Red Kerstmis! – Plus 13</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Eigen stylesheet -->
+  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="bg-slate-900 text-slate-100 min-h-screen">
+<body class="min-h-screen text-slate-100">
 
-  <!-- ================= TOPBAR ================= -->
-  <header class="bg-emerald-900 border-b border-emerald-700 p-4 sticky top-0 z-50 shadow-lg flex justify-between items-center">
+  <div id="snow" aria-hidden="true"></div>
+
+  <!-- ============ TOPBAR ============ -->
+  <header class="app-header sticky top-0 z-50 px-4 py-2 flex flex-wrap justify-between items-center gap-3">
     <div class="flex items-center gap-3">
-      <span class="text-3xl">🎄</span>
+      <span class="text-2xl">🎄</span>
       <div>
-        <h1 class="text-xl font-black text-amber-300">Kerstactiviteit: Red Kerstmis!</h1>
-        <p class="text-xs text-emerald-300">Plus 13 · Spelleiding Dashboard</p>
+        <h1 class="text-base font-black text-amber-300 leading-tight">Red Kerstmis!</h1>
+        <p class="text-[10px] tracking-widest uppercase text-emerald-300/80">Plus 13 · Spelleiding</p>
       </div>
     </div>
 
-    <!-- Actieknoppen bovenaan -->
-    <div class="flex items-center gap-3">
-      <button onclick="processAllIncome()" class="bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-4 py-2 rounded-lg shadow-md transition transform active:scale-95 flex items-center gap-2">
+    <div class="flex items-center gap-2">
+      <div class="chip" title="Volgende automatische uitdeling van stadsinkomsten">
         <span>🎁</span>
-        <span>Deel Stadsinkomsten Uit</span>
+        <span class="text-[10px] uppercase tracking-wide text-slate-400">Volgende uitdeling</span>
+        <span id="countdown" class="font-black text-amber-300 tabular-nums">--:--</span>
+      </div>
+      <button onclick="toggleView()" class="btn btn-indigo">
+        <span>🖥️</span><span id="viewToggleText">Naar beheerpaneel</span>
       </button>
-
-      <button onclick="toggleView()" id="viewToggleBtn" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-4 py-2 rounded-lg shadow transition flex items-center gap-2">
-        <span>🖥️</span>
-        <span id="viewToggleText">Naar Beheerpaneel</span>
-      </button>
-
-      <button onclick="resetGame()" class="text-xs text-rose-300 hover:text-rose-100 underline ml-2">Reset Spel</button>
+      <button onclick="toggleFullscreen()" class="btn btn-ghost" title="Volledig scherm">⛶</button>
     </div>
   </header>
 
-  <!-- ================= BEAMER WEERGAVE (VOOR SPELERS) ================= -->
-  <main id="beamerView" p-8 max-w-6xl mx-auto">
-    <div class="text-center mb-8">
-      <h2 class="text-4xl font-extrabold text-amber-300 gold-glow mb-2">🏆 Stand van Zaken 🏆</h2>
-      <p class="text-slate-300">Wie redt de meeste kerstcadeautjes en voltooit de beste routes?</p>
-    </div>
+  <!-- ============ BEAMERWEERGAVE ============ -->
+  <main id="beamerView" class="relative">
+    <svg id="mapSvg" viewBox="0 0 1400 1000" preserveAspectRatio="xMidYMid meet" class="block w-full" style="height: calc(100vh - 58px)"></svg>
 
-    <div id="beamerLeaderboard" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-      <!-- Wordt dynamisch opgebouwd via script.js -->
+    <!-- Klein klassement rechtsboven -->
+    <aside class="board">
+      <div class="board-title">🏆 Klassement</div>
+      <div id="beamerLeaderboard"></div>
+    </aside>
+
+    <!-- Legende linksonder -->
+    <div class="legend-box">
+      <div class="legend-title">Routes</div>
+      <div id="legendColors" class="flex flex-wrap gap-x-3 gap-y-1"></div>
+      <div class="text-[11px] text-slate-400 mt-1.5">Aantal blokjes = lengte in rendieren · gloed = eigenaar · 🦌 rijdt van stad naar stad op gekochte routes</div>
     </div>
   </main>
 
-  <!-- ================= BEHEERDER WEERGAVE (VOOR BEGELEIDING) ================= -->
-  <main id="adminView" class="hidden p-6 max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6">
-    
-    <!-- LINKERKOLOM: Ploegen & Routes -->
-    <section class="lg:col-span-7 space-y-6">
-      
-      <!-- Ploegenlijst -->
-      <div class="bg-slate-800 rounded-xl border border-slate-700 p-5 shadow">
-        <div class="flex justify-between items-center mb-4">
-          <h2 class="text-xl font-bold flex items-center gap-2 text-emerald-400">
-            <span>👥</span> Ploegenoverzicht & Cadeautjes
-          </h2>
-          <button onclick="addNewTeam()" class="text-sm bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded-md font-semibold text-white">
-            + Ploeg Toevoegen
-          </button>
-        </div>
+  <!-- ============ BEHEERDERSWEERGAVE ============ -->
+  <main id="adminView" class="hidden p-4 lg:p-6 max-w-[1700px] mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-        <div class="space-y-3" id="teamsList">
-          <!-- Dynamische ploegen -->
+    <section class="lg:col-span-7 space-y-5">
+      <div class="panel p-5">
+        <div class="flex justify-between items-center mb-4">
+          <h2 class="panel-title text-emerald-400"><span>👥</span> Ploegen & cadeautjes</h2>
+          <button onclick="addNewTeam()" class="btn btn-emerald">+ Ploeg</button>
         </div>
+        <div id="teamsList" class="space-y-2.5"></div>
       </div>
 
-      <!-- Snelmenu: Routes -->
-      <div class="bg-slate-800 rounded-xl border border-slate-700 p-5 shadow">
-        <h2 class="text-xl font-bold flex items-center gap-2 text-amber-400 mb-2">
-          <span>🦌</span> Voltooide Route Registreren
-        </h2>
-        <p class="text-xs text-slate-400 mb-4">Kies de ploeg en de lengte van het traject in rendieren om direct punten toe te kennen.</p>
+      <div class="panel p-5">
+        <h2 class="panel-title text-amber-400 mb-1"><span>🦌</span> Routes</h2>
+        <p class="text-xs text-slate-400 mb-3">Een route verbindt twee steden en kan maar door één ploeg gekocht worden. De lengte (aantal rendieren) volgt de afstand in km. Punten = basispunten voor de lengte (2🦌=2p · 3🦌=4p · 4🦌=7p · 5🦌=10p · 6🦌=15p) × een bonus voor het aantal inwoners van de twee steden. Klik op het gekleurde vakje om de kleur van de route te wisselen.</p>
 
+        <div class="flex flex-wrap items-center gap-2 mb-3 p-2.5 rounded-lg bg-slate-950/50 border border-slate-700/60">
+          <span class="text-xs text-slate-400">Nieuwe route:</span>
+          <select id="newRouteA" class="input"></select>
+          <span>↔</span>
+          <select id="newRouteB" class="input"></select>
+          <input id="newRouteLen" type="number" min="2" max="6" placeholder="auto" class="input w-16" title="Lengte in rendieren (leeg = automatisch volgens afstand)">
+          <span class="text-xs text-slate-400">🦌</span>
+          <button onclick="addRoute()" class="btn btn-amber">+ Route</button>
+        </div>
+
+        <input id="routeFilter" oninput="setRouteFilter(this.value)" placeholder="🔍 Zoek route of ploeg…" class="input w-full mb-2">
+        <div id="routesList" class="space-y-2 max-h-[30rem] overflow-y-auto pr-1"></div>
+      </div>
+    </section>
+
+    <section class="lg:col-span-5 space-y-5">
+      <div class="panel p-5">
+        <h2 class="panel-title text-amber-300 mb-3"><span>⏱️</span> Automatische uitdeling</h2>
         <div class="flex flex-wrap items-center gap-3">
-          <select id="routeTeamSelect" class="bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-sm text-white focus:outline-none">
-            <!-- Dynamische ploegen -->
-          </select>
-
-          <div class="flex flex-wrap gap-2">
-            <button onclick="awardRoute(2)" class="bg-slate-700 hover:bg-amber-600 px-3 py-2 rounded-lg font-bold text-xs transition">2 Rendieren (+2p)</button>
-            <button onclick="awardRoute(3)" class="bg-slate-700 hover:bg-amber-600 px-3 py-2 rounded-lg font-bold text-xs transition">3 Rendieren (+4p)</button>
-            <button onclick="awardRoute(4)" class="bg-slate-700 hover:bg-amber-600 px-3 py-2 rounded-lg font-bold text-xs transition">4 Rendieren (+7p)</button>
-            <button onclick="awardRoute(5)" class="bg-slate-700 hover:bg-amber-600 px-3 py-2 rounded-lg font-bold text-xs transition">5 Rendieren (+10p)</button>
-            <button onclick="awardRoute(6)" class="bg-slate-700 hover:bg-amber-600 px-3 py-2 rounded-lg font-bold text-xs transition">6 Rendieren (+15p)</button>
-          </div>
+          <label class="flex items-center gap-2 text-sm">
+            Elke
+            <input id="intervalInput" type="number" min="0.5" step="0.5" value="5" onchange="setIntervalMin(this.value)" class="input w-20">
+            minuten
+          </label>
+          <button id="autoToggleBtn" onclick="toggleAuto()" class="btn btn-emerald">Automatisch: aan</button>
         </div>
+        <div class="flex flex-wrap gap-2 mt-3">
+          <button onclick="processIncome(false)" class="btn btn-amber">🎁 Nu uitdelen</button>
+          <button onclick="resetTimer()" class="btn btn-ghost">↺ Timer herstarten</button>
+        </div>
+        <div class="flex items-center gap-2 mt-3 text-sm">
+          <span class="text-slate-400">Startbudget nieuwe ploeg:</span>
+          <input id="startGiftsInput" type="number" min="0" value="30" onchange="setStartGifts(this.value)" class="input w-20">
+          <span>🎁</span>
+        </div>
+        <div class="flex items-center gap-2 mt-3 text-sm">
+          <span class="text-slate-400">Bevolkingsbonus routepunten:</span>
+          <input id="popWeightInput" type="number" min="0" max="3" step="0.25" value="1" onchange="setPopWeight(this.value)" class="input w-20" title="0 = enkel lengte telt · 1 = tot ×2 voor routes tussen grote steden">
+          <span class="text-xs text-slate-500">(0 = enkel lengte)</span>
+        </div>
+        <p id="settingsInfo" class="text-xs text-slate-500 mt-3"></p>
       </div>
 
-    </section>
-
-    <!-- RECHTERKOLOM: Steden -->
-    <section class="lg:col-span-5 space-y-6">
-      <div class="bg-slate-800 rounded-xl border border-slate-700 p-5 shadow">
-        <div class="flex justify-between items-center mb-4">
-          <h2 class="text-xl font-bold flex items-center gap-2 text-rose-400">
-            <span>🏰</span> Stedenoverzicht
-          </h2>
-          <button onclick="addNewCity()" class="text-sm bg-rose-700 hover:bg-rose-600 px-3 py-1.5 rounded-md font-semibold text-white">
-            + Stad Toevoegen
-          </button>
+      <div class="panel p-5">
+        <div class="flex justify-between items-center mb-3">
+          <h2 class="panel-title text-rose-400"><span>🏰</span> Steden (<span id="cityCount">0</span>)</h2>
+          <button onclick="addNewCity()" class="btn btn-rose">+ Stad</button>
         </div>
-        
-        <p class="text-xs text-slate-400 mb-4">Meerdere ploegen kunnen dezelfde stad bezitten. Upgrades tellen voor alle eigenaars.</p>
+        <input id="cityFilter" oninput="setCityFilter(this.value)" placeholder="🔍 Zoek stad…" class="input w-full mb-2">
+        <div id="citiesList" class="space-y-3 max-h-[34rem] overflow-y-auto pr-1"></div>
+      </div>
 
-        <div class="space-y-4" id="citiesList">
-          <!-- Dynamische steden -->
+      <div class="panel p-5">
+        <h2 class="panel-title text-sky-300 mb-3"><span>📜</span> Logboek</h2>
+        <ul id="logList" class="text-xs space-y-1 max-h-48 overflow-y-auto text-slate-300"></ul>
+        <div class="mt-4 text-right">
+          <button onclick="resetGame()" class="text-xs text-rose-300 hover:text-rose-100 underline">Reset spel</button>
         </div>
       </div>
     </section>
-
   </main>
 
-  <!-- Koppel het JavaScript-bestand -->
+  <div id="toast" class="toast hidden"></div>
+
   <script src="script.js"></script>
 </body>
 </html>

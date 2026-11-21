@@ -1,347 +1,978 @@
-// ==========================================
-// 1. STANDAARD INSTELLINGEN & DATASTRUCTUUR
-// ==========================================
-const defaultState = {
-  routePointsMap: { 
-    2: 2,   // 2 rendieren = 2 punten
-    3: 4,   // 3 rendieren = 4 punten
-    4: 7,   // 4 rendieren = 7 punten
-    5: 10,  // 5 rendieren = 10 punten
-    6: 15   // 6 rendieren = 15 punten
-    },
-  teams: [
-    { id: 1, name: "De Vliegende Rendieren", gifts: 30, routePoints: 0 },
-    { id: 2, name: "Kerstelfen United", gifts: 30, routePoints: 0 },
-    { id: 3, name: "Team Sneeuwstorm", gifts: 30, routePoints: 0 }
-  ],
-  cities: [
-    { id: 1, name: "Rovaniemi", price: 15, basePoints: 10, baseIncome: 5, level: 1, owners: [] },
-    { id: 2, name: "Noordpool Centrum", price: 25, basePoints: 20, baseIncome: 10, level: 1, owners: [] },
-    { id: 3, name: "Dennenbos Vallei", price: 10, basePoints: 8, baseIncome: 4, level: 1, owners: [] },
-    { id: 4, name: "IJspegelbaai", price: 20, basePoints: 15, baseIncome: 8, level: 1, owners: [] }
-  ]
-};
+// ==========================================================
+// 1. CONSTANTEN, PROJECTIE & DATA
+// ==========================================================
+const STORAGE_KEY = 'kerstspel_state_v4';
+const NS = 'http://www.w3.org/2000/svg';
+const MAP_W = 1400, MAP_H = 1000;
+const TEAM_COLORS = ['#f87171', '#34d399', '#60a5fa', '#fbbf24', '#c084fc', '#f472b6', '#2dd4bf', '#fb923c'];
 
-// Laad status uit LocalStorage
-let state = JSON.parse(localStorage.getItem('kerstspel_state')) || defaultState;
+// 6 routekleuren (= kleur van de rendieren)
+const ROUTE_COLORS = [
+  { n: 'Rood',   c: '#ef4444' },
+  { n: 'Blauw',  c: '#3b82f6' },
+  { n: 'Groen',  c: '#22c55e' },
+  { n: 'Geel',   c: '#facc15' },
+  { n: 'Paars',  c: '#a855f7' },
+  { n: 'Oranje', c: '#f97316' }
+];
+
+// niveau -> [prijs, punten, productie]
+const TIERS = { 1: [10, 8, 4], 2: [14, 12, 5], 3: [18, 16, 7], 4: [24, 22, 9], 5: [28, 30, 10] };
+const KM_PER_REINDEER = 220;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Kegelprojectie (d3). Zonder d3 valt het terug op een eenvoudige projectie.
+const proj = window.d3 ? (() => {
+  const p = d3.geoConicConformal().parallels([40, 62]).rotate([-11, 0]);
+  p.fitExtent([[250, 30], [1150, 970]], {
+    type: 'MultiPoint',
+    coordinates: [[-10, 36], [32, 36], [32, 67.5], [-10, 67.5], [11, 36], [11, 67.5]]
+  });
+  return p;
+})() : null;
+
+function project(lon, lat) {
+  if (proj) { const p = proj([lon, lat]); return { x: p[0], y: p[1] }; }
+  return { x: 700 + (lon - 11) * 22, y: 500 + (52 - lat) * 30 };
+}
+
+// naam, lengte, breedte, niveau (1-5), labelrichting (l/r/t/b), inwoners (miljoen, ruwe schatting)
+const CITY_SEED = [
+  ['Rovaniemi', 25.73, 66.5, 5, 'r', 0.06],
+  ['Helsinki', 24.94, 60.17, 3, 't', 0.66],
+  ['Tallinn', 24.75, 59.44, 1, 'r', 0.45],
+  ['Stockholm', 18.07, 59.33, 3, 'l', 0.98],
+  ['Oslo', 10.75, 59.91, 3, 'l', 0.70],
+  ['Bergen', 5.32, 60.39, 1, 'l', 0.29],
+  ['Göteborg', 11.97, 57.71, 1, 'l', 0.58],
+  ['Kopenhagen', 12.57, 55.68, 3, 'r', 0.65],
+  ['Riga', 24.1, 56.95, 2, 'r', 0.60],
+  ['Vilnius', 25.28, 54.69, 1, 'r', 0.58],
+  ['Minsk', 27.56, 53.9, 2, 'r', 2.0],
+  ['Sint-Petersburg', 30.3, 59.93, 3, 'r', 5.6],
+  ['Kiev', 30.52, 50.45, 3, 'r', 2.9],
+  ['Warschau', 21.01, 52.23, 3, 'r', 1.8],
+  ['Krakau', 19.94, 50.06, 2, 'r', 0.78],
+  ['Berlijn', 13.4, 52.52, 4, 'r', 3.7],
+  ['Hamburg', 9.99, 53.55, 2, 'l', 1.9],
+  ['Amsterdam', 4.9, 52.37, 3, 't', 0.92],
+  ['Brussel', 4.35, 50.85, 3, 'l', 1.2],
+  ['Keulen', 6.96, 50.94, 2, 'r', 1.1],
+  ['Londen', -0.13, 51.51, 4, 'l', 9.0],
+  ['Manchester', -2.24, 53.48, 2, 'l', 0.55],
+  ['Edinburgh', -3.19, 55.95, 2, 'l', 0.53],
+  ['Dublin', -6.26, 53.35, 2, 'l', 0.55],
+  ['Parijs', 2.35, 48.86, 4, 'l', 2.1],
+  ['Bordeaux', -0.58, 44.84, 1, 'l', 0.26],
+  ['Lyon', 4.84, 45.76, 2, 'l', 0.52],
+  ['Marseille', 5.37, 43.3, 2, 'r', 0.87],
+  ['Praag', 14.42, 50.08, 3, 'b', 1.3],
+  ['Wenen', 16.37, 48.21, 3, 'r', 2.0],
+  ['Boedapest', 19.04, 47.5, 3, 'r', 1.7],
+  ['München', 11.58, 48.14, 2, 'r', 1.5],
+  ['Zürich', 8.54, 47.38, 2, 'l', 0.42],
+  ['Milaan', 9.19, 45.46, 2, 'b', 1.4],
+  ['Venetië', 12.33, 45.44, 2, 'b', 0.26],
+  ['Zagreb', 15.98, 45.81, 1, 'b', 0.77],
+  ['Rome', 12.5, 41.9, 4, 'r', 2.8],
+  ['Napels', 14.27, 40.85, 2, 'r', 0.96],
+  ['Barcelona', 2.17, 41.39, 3, 'r', 1.6],
+  ['Valencia', -0.38, 39.47, 2, 'r', 0.80],
+  ['Madrid', -3.7, 40.42, 3, 'l', 3.3],
+  ['Sevilla', -5.98, 37.39, 2, 'l', 0.68],
+  ['Lissabon', -9.14, 38.72, 3, 'l', 0.55],
+  ['Porto', -8.61, 41.15, 1, 'l', 0.23],
+  ['Belgrado', 20.46, 44.79, 2, 'r', 1.4],
+  ['Boekarest', 26.1, 44.43, 3, 'r', 1.8],
+  ['Sofia', 23.32, 42.7, 2, 'b', 1.3],
+  ['Thessaloniki', 22.94, 40.64, 1, 'l', 0.32],
+  ['Athene', 23.73, 37.98, 3, 'l', 0.64],
+  ['Istanbul', 28.98, 41.01, 3, 'r', 15.5]
+];
+
+// ==========================================================
+// 2. SPOORNET OPBOUWEN
+// ==========================================================
+function cityPos(c) { return project(c.lon, c.lat); }
+
+function geoKm(a, b) {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+function lengthFromKm(km) { return Math.min(6, Math.max(2, Math.round(km / KM_PER_REINDEER))); }
+
+// Gabriel-graaf: lijn A-B bestaat enkel als er geen andere stad "tussen" ligt.
+// Zo loopt een trein altijd van station naar station zonder een derde stad te doorkruisen.
+function buildRailEdges(cities) {
+  const pts = cities.map(cityPos), n = pts.length;
+  const d2 = (i, j) => (pts[i].x - pts[j].x) ** 2 + (pts[i].y - pts[j].y) ** 2;
+  const edges = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const dij = d2(i, j);
+    let ok = true;
+    for (let k = 0; k < n && ok; k++) {
+      if (k === i || k === j) continue;
+      if (d2(i, k) + d2(j, k) < dij) ok = false;
+    }
+    if (ok) edges.push([i, j]);
+  }
+  // Zorg dat alles verbonden is (union-find, kortste ontbrekende schakels)
+  const parent = cities.map((_, i) => i);
+  const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
+  edges.forEach(([i, j]) => { parent[find(i)] = find(j); });
+  const all = [];
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push([i, j, d2(i, j)]);
+  all.sort((a, b) => a[2] - b[2]);
+  all.forEach(([i, j]) => { if (find(i) !== find(j)) { edges.push([i, j]); parent[find(i)] = find(j); } });
+  return edges;
+}
+
+function buildDefaultState() {
+  const cities = CITY_SEED.map((c, i) => {
+    const t = TIERS[c[3]];
+    return {
+      id: i + 1, name: c[0], lon: c[1], lat: c[2],
+      price: t[0], basePoints: t[1], baseIncome: t[2], label: c[4], pop: c[5],
+      upgradeCost: Math.round(t[0] * 0.6), level: 1, owners: []
+    };
+  });
+
+  // Routes + kleuren zo verdelen dat routes die in dezelfde stad samenkomen een andere kleur hebben
+  const used = {};
+  const routes = buildRailEdges(cities).map(([i, j], k) => {
+    const a = cities[i], b = cities[j];
+    const taken = new Set([...(used[a.id] || []), ...(used[b.id] || [])]);
+    let color = [0, 1, 2, 3, 4, 5].find(c => !taken.has(c));
+    if (color === undefined) color = k % 6;
+    (used[a.id] = used[a.id] || new Set()).add(color);
+    (used[b.id] = used[b.id] || new Set()).add(color);
+    return { id: k + 1, a: a.id, b: b.id, length: lengthFromKm(geoKm(a, b)), color, owner: null, done: false };
+  });
+
+  return {
+    settings: { autoIncome: true, intervalMin: 5, nextIncomeAt: Date.now() + 5 * 60000, startGifts: 30, popWeight: 1 },
+    routePointsMap: { 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 },
+    teams: [
+      { id: 1, name: 'De Vliegende Rendieren', gifts: 30, color: TEAM_COLORS[0] },
+      { id: 2, name: 'Kerstelfen United', gifts: 30, color: TEAM_COLORS[1] },
+      { id: 3, name: 'Team Sneeuwstorm', gifts: 30, color: TEAM_COLORS[2] }
+    ],
+    cities, routes, log: []
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* negeren */ }
+  return buildDefaultState();
+}
+
+let state = loadState();
 
 function saveState() {
-  localStorage.setItem('kerstspel_state', JSON.stringify(state));
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { console.error(e); }
   render();
 }
 
-// Live synchronisatie tussen meerdere geopende tabbladen (bijv. Beamer + Admin)
-window.addEventListener('storage', (event) => {
-  if (event.key === 'kerstspel_state') {
-    state = JSON.parse(event.newValue) || defaultState;
-    render();
-  }
+// Live synchronisatie tussen tabbladen (beamer + beheer)
+window.addEventListener('storage', e => {
+  if (e.key !== STORAGE_KEY || !e.newValue) return;
+  try { state = JSON.parse(e.newValue); render(); } catch (err) { console.error(err); }
 });
 
-// ==========================================
-// 2. BEREKENINGEN
-// ==========================================
+// Fouten tonen in plaats van stilletjes vast te lopen
+window.addEventListener('error', e => showToast(`⚠️ Er ging iets mis: ${esc(e.message)}`, 6000, true));
+
+// ---------- Helpers ----------
+const getTeam = id => state.teams.find(t => t.id === id);
+const getCity = id => state.cities.find(c => c.id === id);
+const getRoute = id => state.routes.find(r => r.id === id);
+const routeName = r => `${getCity(r.a)?.name ?? '?'} ↔ ${getCity(r.b)?.name ?? '?'}`;
+const routeColor = r => ROUTE_COLORS[(r.color ?? 0) % 6];
+
+// ---------- Puntentelling & prijs van routes ----------
+// Bevolkingsniveau 0-4 per stad
+function popTier(p) { p = Number(p) || 0; return p < 0.5 ? 0 : p < 1 ? 1 : p < 2 ? 2 : p < 4 ? 3 : 4; }
+
+function routeBase(r) { return state.routePointsMap[r.length] || 0; }
+
+// Vermenigvuldiger: 1 + bonus × (gemiddeld bevolkingsniveau van beide steden / 4)
+function routeMult(r) {
+  const ca = getCity(r.a), cb = getCity(r.b);
+  if (!ca || !cb) return 1;
+  const avg = (popTier(ca.pop) + popTier(cb.pop)) / 2;
+  return 1 + (state.settings.popWeight ?? 1) * avg / 4;
+}
+
+const routePts = r => Math.round(routeBase(r) * routeMult(r));
+const routePrice = r => Math.max(2, Math.round(r.length * 3 * (1 + (routeMult(r) - 1) / 2)));
+const routeKm = r => { const a = getCity(r.a), b = getCity(r.b); return a && b ? Math.round(geoKm(a, b) / 10) * 10 : 0; };
+
+function addLog(msg) {
+  state.log.unshift({ t: Date.now(), msg });
+  state.log = state.log.slice(0, 60);
+}
+
 function getTeamPoints(teamId) {
-  const team = state.teams.find(t => t.id === teamId);
-  if (!team) return 0;
-  
-  // Bereken punten van steden (basiswaarde x upgradeniveau)
-  const cityPoints = state.cities
-    .filter(c => c.owners.includes(teamId))
-    .reduce((sum, c) => sum + (c.basePoints * c.level), 0);
-
-  return cityPoints + team.routePoints;
+  const cityPts = state.cities.filter(c => c.owners.includes(teamId)).reduce((s, c) => s + c.basePoints * c.level, 0);
+  const rPts = state.routes.filter(r => r.owner === teamId && r.done).reduce((s, r) => s + routePts(r), 0);
+  return cityPts + rPts;
 }
 
-// ==========================================
-// 3. ACTIES VOOR DE SPELLEIDING
-// ==========================================
+// Controleert of een ploeg kan betalen. Nooit blokkerende dialogen.
+function canPay(team, cost) {
+  if (team.gifts < cost) {
+    showToast(`⚠️ <b>${esc(team.name)}</b> heeft niet genoeg cadeautjes.<br>Nodig: ${cost} 🎁 · Beschikbaar: ${team.gifts} 🎁`, 5000, true);
+    return false;
+  }
+  return true;
+}
+
+// ==========================================================
+// 3. ACTIES
+// ==========================================================
+// ---------- Cadeautjes ----------
 function adjustGifts(teamId, amount) {
-  const team = state.teams.find(t => t.id === teamId);
-  if (team) {
-    team.gifts = Math.max(0, team.gifts + amount);
-    saveState();
-  }
+  const t = getTeam(teamId);
+  if (!t) return;
+  t.gifts = Math.max(0, t.gifts + amount);
+  addLog(`${t.name}: ${amount > 0 ? '+' : ''}${amount} 🎁 (handmatig)`);
+  saveState();
 }
 
-function awardRoute(length) {
-  const select = document.getElementById('routeTeamSelect');
-  const teamId = parseInt(select.value);
-  const points = state.routePointsMap[length] || 0;
-  const team = state.teams.find(t => t.id === teamId);
-  
-  if (team) {
-    team.routePoints += points;
-    saveState();
-    alert(`✅ ${points} punten toegekend aan ${team.name} voor een traject van ${length} rendieren!`);
-  }
-}
-
-function processAllIncome() {
-  let log = [];
+// ---------- Inkomsten ----------
+function processIncome(auto) {
+  const totals = {};
   state.cities.forEach(city => {
     const income = city.baseIncome * city.level;
     city.owners.forEach(ownerId => {
-      const team = state.teams.find(t => t.id === ownerId);
-      if (team) {
-        team.gifts += income;
-        log.push(`${team.name} (+${income} cadeautjes via ${city.name})`);
-      }
+      const team = getTeam(ownerId);
+      if (!team) return;
+      team.gifts += income;
+      totals[team.id] = (totals[team.id] || 0) + income;
     });
   });
 
+  const entries = Object.entries(totals);
+  state.settings.nextIncomeAt = Date.now() + state.settings.intervalMin * 60000;
+  addLog(`${auto ? 'Automatische' : 'Handmatige'} uitdeling: ` +
+    (entries.length ? entries.map(([id, n]) => `${getTeam(+id).name} +${n}`).join(', ') : 'geen inkomsten'));
   saveState();
-  alert(log.length > 0 ? "🎁 Inkomsten verwerkt!\n\n" + log.join("\n") : "Geen ploegen bezitten steden die inkomsten opleveren.");
+  showToast(entries.length
+    ? `🎁 <b>Stadsinkomsten uitgedeeld!</b><br>${entries.map(([id, n]) => `${esc(getTeam(+id).name)} <span class="text-emerald-300">+${n} 🎁</span>`).join('<br>')}`
+    : '🎁 Uitdeling: nog geen ploegen met steden');
 }
 
+function setIntervalMin(v) {
+  const n = parseFloat(String(v).replace(',', '.'));
+  if (!(n > 0)) return;
+  state.settings.intervalMin = n;
+  state.settings.nextIncomeAt = Date.now() + n * 60000;
+  addLog(`Uitdelingsinterval ingesteld op ${n} min`);
+  saveState();
+}
+
+function toggleAuto() {
+  state.settings.autoIncome = !state.settings.autoIncome;
+  if (state.settings.autoIncome) state.settings.nextIncomeAt = Date.now() + state.settings.intervalMin * 60000;
+  addLog(`Automatische uitdeling ${state.settings.autoIncome ? 'aan' : 'uit'}`);
+  saveState();
+}
+
+function resetTimer() {
+  state.settings.nextIncomeAt = Date.now() + state.settings.intervalMin * 60000;
+  saveState();
+}
+
+function setStartGifts(v) {
+  const n = parseInt(v);
+  if (n >= 0) { state.settings.startGifts = n; saveState(); }
+}
+
+function setPopWeight(v) {
+  const n = parseFloat(String(v).replace(',', '.'));
+  if (n >= 0) { state.settings.popWeight = n; addLog(`Bevolkingsbonus ingesteld op ${n}`); saveState(); }
+}
+
+// ---------- Steden ----------
 function assignCity(cityId, teamId) {
-  if (!teamId) return;
   teamId = parseInt(teamId);
-  const city = state.cities.find(c => c.id === cityId);
-  const team = state.teams.find(t => t.id === teamId);
-
-  if (city && team) {
-    if (city.owners.includes(teamId)) {
-      alert(`${team.name} bezit deze stad al!`);
-      return;
-    }
-
-    if (confirm(`Wil ${team.name} de stad '${city.name}' aankopen voor ${city.price} cadeautjes?`)) {
-      team.gifts = Math.max(0, team.gifts - city.price);
-      city.owners.push(teamId);
-      saveState();
-    }
-  }
+  if (!teamId) { showToast('Kies eerst een ploeg.', 2500, true); return; }
+  const city = getCity(cityId), team = getTeam(teamId);
+  if (!city || !team) return;
+  if (city.owners.includes(teamId)) { showToast(`${esc(team.name)} bezit ${esc(city.name)} al.`, 3000, true); return; }
+  if (!canPay(team, city.price)) return;
+  team.gifts -= city.price;
+  city.owners.push(teamId);
+  addLog(`${team.name} koopt ${city.name} voor ${city.price} 🎁`);
+  saveState();
+  showToast(`🏰 <b>${esc(team.name)}</b> koopt ${esc(city.name)} (−${city.price} 🎁)`, 3500);
 }
 
 function removeCityOwner(cityId, teamId) {
-  const city = state.cities.find(c => c.id === cityId);
-  if (city) {
-    city.owners = city.owners.filter(id => id !== teamId);
-    saveState();
-  }
+  const city = getCity(cityId);
+  if (!city) return;
+  city.owners = city.owners.filter(id => id !== teamId);
+  addLog(`${getTeam(teamId)?.name} is geen eigenaar meer van ${city.name}`);
+  saveState();
 }
 
 function upgradeCity(cityId) {
-  const city = state.cities.find(c => c.id === cityId);
-  if (city) {
-    city.level += 1;
-    saveState();
+  const city = getCity(cityId);
+  if (!city) return;
+  const payerId = parseInt($(`upgradePayer-${cityId}`)?.value);
+  const cost = city.upgradeCost * city.level;
+  if (payerId) {
+    const team = getTeam(payerId);
+    if (!team || !canPay(team, cost)) return;
+    team.gifts -= cost;
+    addLog(`${team.name} betaalt ${cost} 🎁 voor upgrade van ${city.name}`);
   }
+  city.level += 1;
+  addLog(`${city.name} geüpgraded naar level ${city.level}`);
+  saveState();
+  showToast(`⮝ <b>${esc(city.name)}</b> is nu level ${city.level}`, 3000);
 }
 
-function addNewTeam() {
-  const name = prompt("Naam van de nieuwe ploeg:");
-  if (name) {
-    const newId = state.teams.length > 0 ? Math.max(...state.teams.map(t => t.id)) + 1 : 1;
-    state.teams.push({ id: newId, name, gifts: 30, routePoints: 0 });
-    saveState();
-  }
+function editCity(cityId) {
+  const c = getCity(cityId);
+  if (!c) return;
+  const name = prompt('Naam:', c.name); if (!name) return;
+  const price = parseInt(prompt('Aankoopprijs (🎁):', c.price));
+  const pts = parseInt(prompt('Puntenwaarde (basis):', c.basePoints));
+  const inc = parseInt(prompt('Productie per uitdeling (basis):', c.baseIncome));
+  const up = parseInt(prompt('Upgradekost (× huidig level):', c.upgradeCost));
+  const pop = parseFloat(String(prompt('Inwoners in miljoen (bepaalt routepunten):', c.pop ?? 1)).replace(',', '.'));
+  c.name = name;
+  if (price >= 0) c.price = price;
+  if (pts >= 0) c.basePoints = pts;
+  if (inc >= 0) c.baseIncome = inc;
+  if (up >= 0) c.upgradeCost = up;
+  if (pop >= 0) c.pop = pop;
+  saveState();
 }
 
 function addNewCity() {
-  const name = prompt("Naam van de stad:");
-  if (!name) return;
-  const price = parseInt(prompt("Aankoopprijs (in cadeautjes):", "15")) || 15;
-  const basePoints = parseInt(prompt("Puntenwaarde:", "10")) || 10;
-  const baseIncome = parseInt(prompt("Productie cadeautjes per ronde:", "5")) || 5;
+  const name = prompt('Naam van de stad:'); if (!name) return;
+  const pos = (prompt('Positie als "lengte,breedte" (bv. 4.35,50.85 voor Brussel):', '10,50') || '10,50').split(',').map(parseFloat);
+  const price = parseInt(prompt('Aankoopprijs (🎁):', '15')) || 15;
+  const basePoints = parseInt(prompt('Puntenwaarde:', '12')) || 12;
+  const baseIncome = parseInt(prompt('Productie per uitdeling:', '5')) || 5;
+  const pop = parseFloat(String(prompt('Inwoners in miljoen:', '1')).replace(',', '.')) || 1;
+  const id = state.cities.length ? Math.max(...state.cities.map(c => c.id)) + 1 : 1;
+  state.cities.push({
+    id, name, lon: pos[0] || 10, lat: pos[1] || 50, price, basePoints, baseIncome, pop,
+    label: 'r', upgradeCost: Math.round(price * 0.6), level: 1, owners: []
+  });
+  saveState();
+}
 
-  const newId = state.cities.length > 0 ? Math.max(...state.cities.map(c => c.id)) + 1 : 1;
-  state.cities.push({ id: newId, name, price, basePoints, baseIncome, level: 1, owners: [] });
+function removeCity(cityId) {
+  const c = getCity(cityId);
+  if (!c || !confirm(`'${c.name}' en alle routes ernaartoe verwijderen?`)) return;
+  state.cities = state.cities.filter(x => x.id !== cityId);
+  state.routes = state.routes.filter(r => r.a !== cityId && r.b !== cityId);
+  saveState();
+}
+
+// ---------- Routes ----------
+function buyRoute(routeId) {
+  const r = getRoute(routeId);
+  const teamId = parseInt($(`routeBuy-${routeId}`)?.value);
+  if (!r) return;
+  if (!teamId) { showToast('Kies eerst een ploeg.', 2500, true); return; }
+  if (r.owner) { showToast('Deze route is al in bezit van een andere ploeg.', 3000, true); return; }
+  const team = getTeam(teamId), price = routePrice(r);
+  if (!team || !canPay(team, price)) return;
+  team.gifts -= price;
+  r.owner = teamId; r.done = false;
+  addLog(`${team.name} koopt route ${routeName(r)} voor ${price} 🎁`);
+  saveState();
+  showToast(`🚂 <b>${esc(team.name)}</b> koopt ${esc(routeName(r))} (−${price} 🎁)`, 3500);
+}
+
+function completeRoute(routeId) {
+  const r = getRoute(routeId);
+  if (!r || !r.owner) return;
+  r.done = !r.done;
+  addLog(r.done
+    ? `${getTeam(r.owner).name} voltooit ${routeName(r)} (+${routePts(r)}p)`
+    : `Voltooiing ${routeName(r)} ongedaan gemaakt`);
+  saveState();
+  if (r.done) showToast(`🦌 <b>${esc(getTeam(r.owner).name)}</b> voltooit ${esc(routeName(r))}! <span class="text-amber-300">+${routePts(r)} punten</span>`);
+}
+
+function releaseRoute(routeId) {
+  const r = getRoute(routeId);
+  if (!r) return;
+  r.owner = null; r.done = false;
+  saveState();
+}
+
+function cycleRouteColor(routeId) {
+  const r = getRoute(routeId);
+  if (!r) return;
+  r.color = ((r.color ?? 0) + 1) % 6;
+  saveState();
+}
+
+function addRoute() {
+  const a = parseInt($('newRouteA').value), b = parseInt($('newRouteB').value);
+  if (!a || !b || a === b) { showToast('Kies twee verschillende steden.', 3000, true); return; }
+  if (state.routes.some(r => (r.a === a && r.b === b) || (r.a === b && r.b === a))) { showToast('Deze route bestaat al.', 3000, true); return; }
+  const manual = parseInt($('newRouteLen').value);
+  const len = manual ? Math.min(6, Math.max(2, manual)) : lengthFromKm(geoKm(getCity(a), getCity(b)));
+  const id = state.routes.length ? Math.max(...state.routes.map(r => r.id)) + 1 : 1;
+  state.routes.push({ id, a, b, length: len, color: id % 6, owner: null, done: false });
+  saveState();
+}
+
+function removeRoute(routeId) {
+  if (!confirm('Route verwijderen?')) return;
+  state.routes = state.routes.filter(r => r.id !== routeId);
+  saveState();
+}
+
+// ---------- Ploegen ----------
+function addNewTeam() {
+  const name = prompt('Naam van de nieuwe ploeg:'); if (!name) return;
+  const id = state.teams.length ? Math.max(...state.teams.map(t => t.id)) + 1 : 1;
+  state.teams.push({ id, name, gifts: state.settings.startGifts, color: TEAM_COLORS[(id - 1) % TEAM_COLORS.length] });
+  saveState();
+}
+
+function renameTeam(teamId) {
+  const t = getTeam(teamId);
+  const name = t && prompt('Nieuwe naam:', t.name);
+  if (name) { t.name = name; saveState(); }
+}
+
+function setTeamColor(teamId, color) {
+  const t = getTeam(teamId);
+  if (t) { t.color = color; saveState(); }
+}
+
+function removeTeam(teamId) {
+  const t = getTeam(teamId);
+  if (!t || !confirm(`Ploeg '${t.name}' verwijderen?`)) return;
+  state.teams = state.teams.filter(x => x.id !== teamId);
+  state.cities.forEach(c => c.owners = c.owners.filter(id => id !== teamId));
+  state.routes.forEach(r => { if (r.owner === teamId) { r.owner = null; r.done = false; } });
   saveState();
 }
 
 function resetGame() {
-  if (confirm("Weet je zeker dat je alle scores en ploegen wil resetten naar de beginstand?")) {
-    state = JSON.parse(JSON.stringify(defaultState));
-    saveState();
+  if (!confirm('Alles resetten naar de beginstand?')) return;
+  state = buildDefaultState();
+  saveState();
+}
+
+// ==========================================================
+// 4. KAART (SVG)
+// ==========================================================
+function initMap() {
+  const svg = $('mapSvg');
+  if (!svg) return;
+  svg.innerHTML = `
+    <defs>
+      <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#0a1c2e"/><stop offset="1" stop-color="#0c2b40"/>
+      </linearGradient>
+      <linearGradient id="land" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#1b4a3d"/><stop offset="1" stop-color="#133a2b"/>
+      </linearGradient>
+      <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+        <feGaussianBlur stdDeviation="3" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <rect width="${MAP_W}" height="${MAP_H}" fill="url(#sea)"/>
+    <g id="landLayer"></g>
+    <g id="routesLayer"></g>
+    <g id="citiesLayer"></g>
+    <g id="flightLayer" pointer-events="none"></g>
+  `;
+  loadLand();
+}
+
+// Echte kustlijnen en landsgrenzen (Natural Earth via world-atlas)
+async function loadLand() {
+  if (!window.d3 || !window.topojson || !proj) {
+    showToast('⚠️ Kaartbibliotheken niet geladen (internet nodig). Steden en routes werken wel.', 6000, true);
+    return;
+  }
+  try {
+    const res = await fetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-50m.json');
+    const world = await res.json();
+    proj.clipExtent([[0, 0], [MAP_W, MAP_H]]);
+    const path = d3.geoPath(proj);
+    const countries = topojson.feature(world, world.objects.countries);
+    const borders = topojson.mesh(world, world.objects.countries, (a, b) => a !== b);
+    const coast = topojson.mesh(world, world.objects.countries, (a, b) => a === b);
+    const grat = d3.geoGraticule().step([5, 5])();
+    $('landLayer').innerHTML = `
+      <path d="${path(grat)}" fill="none" stroke="#7dd3fc" stroke-opacity=".06" stroke-width="1"/>
+      <path d="${path(countries)}" fill="url(#land)"/>
+      <path d="${path(borders)}" fill="none" stroke="#6ee7b7" stroke-opacity=".28" stroke-width=".8" stroke-linejoin="round"/>
+      <path d="${path(coast)}" fill="none" stroke="#5eead4" stroke-opacity=".7" stroke-width="1.2" stroke-linejoin="round"/>`;
+  } catch (e) {
+    console.error(e);
+    showToast('⚠️ Kaartdata kon niet geladen worden (internet nodig).', 6000, true);
   }
 }
 
-// ==========================================
-// 4. RENDERING VAN INTERFACE
-// ==========================================
+// Spoorlijnen zijn recht: van station naar station
+function routeGeom(r) {
+  const ca = getCity(r.a), cb = getCity(r.b);
+  if (!ca || !cb) return null;
+  const a = cityPos(ca), b = cityPos(cb);
+  return { a, b, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+}
+
+function renderMap() {
+  const routesLayer = $('routesLayer'), citiesLayer = $('citiesLayer');
+  if (!routesLayer || !citiesLayer) return;
+
+  // Vrije routes onderaan, gekochte erboven
+  const sorted = [...state.routes].sort((x, y) => (x.owner ? 1 : 0) - (y.owner ? 1 : 0));
+  routesLayer.innerHTML = sorted.map(r => {
+    const g = routeGeom(r); if (!g) return '';
+    const d = `M${g.a.x.toFixed(1)} ${g.a.y.toFixed(1)}L${g.b.x.toFixed(1)} ${g.b.y.toFixed(1)}`;
+    const col = routeColor(r).c, L = r.length;
+    const tip = `${routeName(r)} · ${routeKm(r)} km · ${L} rendieren · ${routePts(r)} punten (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · ${routePrice(r)} 🎁`;
+    // pathLength = L*10 en dasharray "8 2" geeft exact L blokjes (wagons)
+    const segs = (w, op) => `<path d="${d}" pathLength="${L * 10}" fill="none" stroke="${col}" stroke-width="${w}" stroke-opacity="${op}" stroke-dasharray="8 2" stroke-linecap="butt"/>`;
+    const team = r.owner ? getTeam(r.owner) : null;
+
+    if (!team) {
+      return `<g><title>${esc(tip)}</title>
+        <path d="${d}" fill="none" stroke="#07131f" stroke-opacity=".55" stroke-width="6.5"/>
+        ${segs(3.6, 0.7)}
+      </g>`;
+    }
+    return `<g style="color:${team.color}"><title>${esc(tip)}</title>
+      <path class="route-glow" d="${d}" fill="none" stroke="${team.color}" stroke-opacity=".6" stroke-width="12" stroke-linecap="round"/>
+      <path d="${d}" fill="none" stroke="#07131f" stroke-width="8.5"/>
+      ${segs(5.6, 1)}
+      <circle cx="${g.mid.x}" cy="${g.mid.y}" r="10" fill="#07131f" stroke="${team.color}" stroke-width="2.2"/>
+      <text x="${g.mid.x}" y="${g.mid.y + 4}" text-anchor="middle" font-size="11.5" font-weight="900" fill="${r.done ? '#fbbf24' : '#f8fafc'}">${r.done ? '✓' : L}</text>
+    </g>`;
+  }).join('');
+
+  // Steden (stations)
+  citiesLayer.innerHTML = state.cities.map(c => {
+    const p = cityPos(c);
+    const owners = c.owners.map(getTeam).filter(Boolean);
+    const cfg = { r: [13, 4, 'start'], l: [-13, 4, 'end'], b: [0, 22, 'middle'], t: [0, -14, 'middle'] }[c.label || 'r'];
+    const n = owners.length;
+    const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — prijs ${c.price}🎁 · ${c.basePoints * c.level} punten · +${c.baseIncome * c.level}🎁 per uitdeling · level ${c.level}` +
+      (n ? ` · eigenaars: ${owners.map(o => o.name).join(', ')}` : '');
+
+    // Ring verdeeld in de kleuren van de eigenaars
+    let ring = `<circle cx="${p.x}" cy="${p.y}" r="10" fill="none" stroke="#64748b" stroke-width="2.4"/>`;
+    if (n) {
+      const part = 100 / n, dash = part - (n > 1 ? 3 : 0);
+      ring = owners.map((t, i) => `<circle cx="${p.x}" cy="${p.y}" r="10" fill="none" stroke="${t.color}" stroke-width="4" pathLength="100" stroke-dasharray="${dash} ${100 - dash}" stroke-dashoffset="${-i * part}" transform="rotate(-90 ${p.x} ${p.y})"/>`).join('');
+    }
+    return `
+      <g class="city-node"><title>${esc(tip)}</title>
+        ${n ? `<circle cx="${p.x}" cy="${p.y}" r="15" fill="none" stroke="#fbbf24" stroke-opacity=".3" stroke-width="2" filter="url(#glow)"/>` : ''}
+        ${ring}
+        <circle cx="${p.x}" cy="${p.y}" r="7.6" fill="#07131f"/>
+        <text x="${p.x}" y="${p.y + 3.6}" text-anchor="middle" font-size="10" font-weight="900" fill="${n ? '#fbbf24' : '#94a3b8'}">${c.level}</text>
+        <text class="city-label ${n ? 'owned' : ''}" x="${p.x + cfg[0]}" y="${p.y + cfg[1]}" text-anchor="${cfg[2]}">${esc(c.name)}</text>
+      </g>`;
+  }).join('');
+}
+
+// ---------- Rendiertreinen ----------
+// Een rendier rijdt enkel over gekochte routes van één en dezelfde ploeg,
+// van station naar station (maximaal 3 etappes). Verandert de eigenaar van
+// een route onderweg, dan verdwijnt het rendier meteen.
+let flights = [];
+
+function buildTrainPath(startRoute) {
+  const team = startRoute.owner;
+  const routeIds = [startRoute.id];
+  const from = Math.random() < 0.5 ? startRoute.a : startRoute.b;
+  let to = from === startRoute.a ? startRoute.b : startRoute.a;
+  const stops = [from, to];
+
+  while (routeIds.length < 3 && Math.random() < 0.6) {
+    const next = state.routes.filter(r =>
+      r.owner === team && !routeIds.includes(r.id) && (r.a === to || r.b === to) &&
+      !stops.includes(r.a === to ? r.b : r.a));
+    if (!next.length) break;
+    const r = next[Math.floor(Math.random() * next.length)];
+    routeIds.push(r.id);
+    to = r.a === to ? r.b : r.a;
+    stops.push(to);
+  }
+  const pts = stops.map(getCity).filter(Boolean).map(cityPos);
+  return { pts, routeIds, team };
+}
+
+function removeFlight(f) {
+  clearTimeout(f.timer);
+  f.grp.remove();
+  flights = flights.filter(x => x !== f);
+}
+
+// Verwijdert rendieren waarvan een route niet meer van hun ploeg is
+function pruneFlights() {
+  flights.slice().forEach(f => {
+    const valid = f.routeIds.every(id => {
+      const r = getRoute(id);
+      return r && r.owner === f.team && getTeam(f.team);
+    });
+    if (!valid) removeFlight(f);
+  });
+}
+
+function spawnFlight(r) {
+  const layer = $('flightLayer');
+  if (!layer || !r.owner) return;
+  const train = buildTrainPath(r);
+  const pts = train.pts;
+  if (pts.length < 2) return;
+
+  const d = 'M' + pts.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('L');
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+  const dur = Math.max(3.5, total / 75);
+  const color = getTeam(r.owner)?.color || '#fbbf24';
+
+  const grp = document.createElementNS(NS, 'g');
+  grp.setAttribute('opacity', '0');
+
+  const deer = document.createElementNS(NS, 'text');
+  deer.textContent = '🦌';
+  deer.setAttribute('font-size', '24');
+  deer.setAttribute('text-anchor', 'middle');
+  deer.setAttribute('dy', '8');
+  deer.style.filter = `drop-shadow(0 0 7px ${color})`;
+
+  const spark = document.createElementNS(NS, 'text');
+  spark.textContent = '✨';
+  spark.setAttribute('font-size', '12');
+  spark.setAttribute('x', '-18');
+  spark.setAttribute('y', '-8');
+  spark.setAttribute('text-anchor', 'middle');
+
+  const motion = document.createElementNS(NS, 'animateMotion');
+  motion.setAttribute('dur', dur + 's');
+  motion.setAttribute('path', d);
+  motion.setAttribute('fill', 'freeze');
+
+  const fade = document.createElementNS(NS, 'animate');
+  fade.setAttribute('attributeName', 'opacity');
+  fade.setAttribute('values', '0;1;1;0');
+  fade.setAttribute('keyTimes', '0;0.06;0.94;1');
+  fade.setAttribute('dur', dur + 's');
+  fade.setAttribute('fill', 'freeze');
+
+  grp.append(deer, spark, motion, fade);
+  layer.appendChild(grp);
+
+  const flight = { grp, routeIds: train.routeIds, team: train.team, timer: null };
+  flight.timer = setTimeout(() => removeFlight(flight), dur * 1000 + 300);
+  flights.push(flight);
+}
+
+// Af en toe een rendier op een willekeurige gekochte route
+setInterval(() => {
+  try {
+    if (document.hidden) return;
+    const owned = state.routes.filter(r => r.owner && getTeam(r.owner) && getCity(r.a) && getCity(r.b));
+    if (!owned.length) return;
+    const maxAtOnce = Math.min(5, Math.ceil(owned.length / 2));
+    if (flights.length < maxAtOnce && Math.random() < 0.45) {
+      spawnFlight(owned[Math.floor(Math.random() * owned.length)]);
+    }
+  } catch (e) { console.error(e); }
+}, 2000);
+
+// ==========================================================
+// 5. RENDERING (BEAMER + BEHEER)
+// ==========================================================
+let routeFilter = '', cityFilter = '';
+function setRouteFilter(v) { routeFilter = v.trim().toLowerCase(); renderAdminRoutes(); }
+function setCityFilter(v) { cityFilter = v.trim().toLowerCase(); renderAdminCities(); }
+
 function render() {
+  pruneFlights();
+  renderMap();
+  renderBeamerLeaderboard();
+  renderLegend();
+  renderSettings();
   renderAdminTeams();
   renderAdminCities();
-  renderRouteSelect();
-  renderBeamerLeaderboard();
-}
-
-function renderAdminTeams() {
-  const container = document.getElementById('teamsList');
-  if (!container) return;
-  container.innerHTML = '';
-
-  state.teams.forEach(team => {
-    const totalPoints = getTeamPoints(team.id);
-    const ownedCities = state.cities.filter(c => c.owners.includes(team.id));
-
-    container.innerHTML += `
-      <div class="bg-slate-900 border border-slate-700 rounded-lg p-3 flex flex-wrap justify-between items-center gap-3">
-        <div>
-          <span class="font-bold text-lg text-white">${team.name}</span>
-          <div class="text-xs text-slate-400">
-            Steden in bezit: <span class="text-amber-200">${ownedCities.map(c => c.name).join(', ') || 'Geen'}</span>
-            | Routepunten: <span class="text-indigo-300">${team.routePoints}p</span>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-4">
-          <!-- Puntenbadge -->
-          <div class="text-center px-3 py-1 bg-amber-500/20 border border-amber-500/50 rounded-lg">
-            <span class="text-xs uppercase tracking-wide block text-amber-300 font-bold">Punten</span>
-            <span class="text-lg font-black text-amber-400">${totalPoints}</span>
-          </div>
-
-          <!-- Cadeautjes teller -->
-          <div class="flex items-center gap-1 bg-slate-800 border border-slate-600 px-2 py-1 rounded-lg">
-            <span class="text-base mr-1">🎁</span>
-            <span class="font-bold text-emerald-400 min-w-[28px] text-center">${team.gifts}</span>
-            <div class="flex flex-col gap-0.5 ml-2">
-              <div class="flex gap-1">
-                <button onclick="adjustGifts(${team.id}, 1)" class="bg-slate-700 hover:bg-emerald-600 px-1.5 py-0.5 text-[10px] rounded font-bold">+1</button>
-                <button onclick="adjustGifts(${team.id}, 5)" class="bg-slate-700 hover:bg-emerald-600 px-1.5 py-0.5 text-[10px] rounded font-bold">+5</button>
-              </div>
-              <div class="flex gap-1">
-                <button onclick="adjustGifts(${team.id}, -1)" class="bg-slate-700 hover:bg-rose-600 px-1.5 py-0.5 text-[10px] rounded font-bold">-1</button>
-                <button onclick="adjustGifts(${team.id}, -5)" class="bg-slate-700 hover:bg-rose-600 px-1.5 py-0.5 text-[10px] rounded font-bold">-5</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    `;
-  });
-}
-
-function renderAdminCities() {
-  const container = document.getElementById('citiesList');
-  if (!container) return;
-  container.innerHTML = '';
-
-  state.cities.forEach(city => {
-    const ownerNames = city.owners.map(oId => {
-      const t = state.teams.find(team => team.id === oId);
-      return t ? `
-        <span class="inline-flex items-center gap-1 bg-emerald-950 text-emerald-300 border border-emerald-700 text-[11px] px-2 py-0.5 rounded-full">
-          ${t.name}
-          <button onclick="removeCityOwner(${city.id}, ${t.id})" class="text-rose-400 hover:text-rose-200 font-bold ml-1">×</button>
-        </span>
-      ` : '';
-    }).join(' ');
-
-    container.innerHTML += `
-      <div class="bg-slate-900 border border-slate-700 rounded-lg p-3.5 space-y-2">
-        <div class="flex justify-between items-start">
-          <div>
-            <h3 class="font-black text-slate-100 text-base">${city.name}</h3>
-            <div class="text-xs text-slate-400 flex gap-3 mt-0.5">
-              <span>Prijs: <b class="text-amber-300">${city.price} 🎁</b></span>
-              <span>Punten: <b class="text-amber-300">${city.basePoints * city.level}p</b> (${city.basePoints}x${city.level})</span>
-              <span>Opbrengst: <b class="text-emerald-300">+${city.baseIncome * city.level} 🎁/ronde</b></span>
-            </div>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="bg-slate-800 text-xs text-slate-300 px-2 py-1 rounded border border-slate-600">Lvl ${city.level}</span>
-            <button onclick="upgradeCity(${city.id})" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-2.5 py-1 rounded shadow">
-              Upgrade ⮝
-            </button>
-          </div>
-        </div>
-
-        <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center gap-1.5">
-          <span class="text-xs text-slate-400 font-semibold mr-1">Eigenaars:</span>
-          ${ownerNames || '<span class="text-xs text-slate-500 italic">Nog geen eigenaar</span>'}
-        </div>
-
-        <div class="pt-1 flex items-center gap-2">
-          <select id="assignSelect-${city.id}" class="bg-slate-800 border border-slate-700 text-xs rounded px-2 py-1 text-slate-200 focus:outline-none flex-grow">
-            <option value="">Wijs stad toe aan ploeg...</option>
-            ${state.teams.map(t => `<option value="${t.id}">${t.name} (-${city.price} 🎁)</option>`).join('')}
-          </select>
-          <button onclick="assignCity(${city.id}, document.getElementById('assignSelect-${city.id}').value)" class="bg-slate-700 hover:bg-emerald-600 text-white text-xs px-2.5 py-1 rounded font-semibold transition">
-            Koop
-          </button>
-        </div>
-      </div>
-    `;
-  });
-}
-
-function renderRouteSelect() {
-  const select = document.getElementById('routeTeamSelect');
-  if (!select) return;
-  select.innerHTML = state.teams.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  renderRouteForm();
+  renderAdminRoutes();
+  renderLog();
+  updateCountdown();
 }
 
 function renderBeamerLeaderboard() {
-  const container = document.getElementById('beamerLeaderboard');
-  if (!container) return;
-  container.innerHTML = '';
-
-  // Sorteren op meeste punten
-  const sortedTeams = [...state.teams].sort((a, b) => getTeamPoints(b.id) - getTeamPoints(a.id));
-
-  sortedTeams.forEach((team, index) => {
-    const points = getTeamPoints(team.id);
-    const ownedCities = state.cities.filter(c => c.owners.includes(team.id));
-    const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`;
-
-    container.innerHTML += `
-      <div class="bg-gradient-to-b from-slate-800 to-slate-900 border-2 ${index === 0 ? 'border-amber-400 ring-2 ring-amber-400/30' : 'border-slate-700'} rounded-2xl p-6 shadow-xl relative overflow-hidden">
-        <div class="text-5xl absolute -top-1 -right-1 opacity-20">${medal}</div>
-        <div class="flex items-center gap-3 mb-4">
-          <span class="text-3xl font-black text-amber-300">${medal}</span>
-          <h3 class="text-2xl font-black text-white leading-tight">${team.name}</h3>
-        </div>
-
-        <div class="grid grid-cols-2 gap-3 mb-4">
-          <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 text-center">
-            <span class="block text-xs uppercase text-slate-400 font-bold">Totaal Punten</span>
-            <span class="text-3xl font-black text-amber-400">${points}</span>
-          </div>
-          <div class="bg-slate-800/80 p-3 rounded-xl border border-slate-700 text-center">
-            <span class="block text-xs uppercase text-slate-400 font-bold">Cadeautjes</span>
-            <span class="text-3xl font-black text-emerald-400">🎁 ${team.gifts}</span>
-          </div>
-        </div>
-
-        <div>
-          <span class="text-xs uppercase text-slate-400 font-bold block mb-1">Steden in bezit:</span>
-          <div class="flex flex-wrap gap-1.5">
-            ${ownedCities.map(c => `
-              <span class="bg-emerald-900/60 border border-emerald-600 text-emerald-200 text-xs px-2.5 py-1 rounded-md font-semibold">
-                ${c.name} (Lvl ${c.level})
-              </span>
-            `).join('') || '<span class="text-xs text-slate-500 italic">Nog geen</span>'}
-          </div>
-        </div>
-      </div>
-    `;
-  });
+  const box = $('beamerLeaderboard');
+  if (!box) return;
+  const sorted = [...state.teams].sort((a, b) => getTeamPoints(b.id) - getTeamPoints(a.id));
+  box.innerHTML = sorted.map((t, i) => `
+    <div class="board-row">
+      <span>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)}</span>
+      <span class="board-dot" style="background:${t.color}"></span>
+      <span class="truncate font-bold">${esc(t.name)}</span>
+      <span class="pts">${getTeamPoints(t.id)}p</span>
+      <span class="gifts">🎁${t.gifts}</span>
+    </div>`).join('');
 }
 
-// ==========================================
-// 5. WEERGAVE WISSELEN (BEAMER / BEHEER)
-// ==========================================
+function renderLegend() {
+  const box = $('legendColors');
+  if (!box) return;
+  box.innerHTML = ROUTE_COLORS.map(c => `<span class="legend-item"><i style="background:${c.c}"></i>${c.n}</span>`).join('');
+}
+
+function renderSettings() {
+  const s = state.settings;
+  const input = $('intervalInput');
+  if (input && document.activeElement !== input) input.value = s.intervalMin;
+  const si = $('startGiftsInput');
+  if (si && document.activeElement !== si) si.value = s.startGifts;
+  const pw = $('popWeightInput');
+  if (pw && document.activeElement !== pw) pw.value = s.popWeight ?? 1;
+  const btn = $('autoToggleBtn');
+  if (btn) {
+    btn.textContent = `Automatisch: ${s.autoIncome ? 'aan' : 'uit'}`;
+    btn.className = `btn ${s.autoIncome ? 'btn-emerald' : 'btn-rose'}`;
+  }
+  const info = $('settingsInfo');
+  if (info) info.textContent = s.autoIncome
+    ? `Elke ${s.intervalMin} min krijgt elke eigenaar de productie (basis × level) van zijn steden.`
+    : 'Automatische uitdeling staat uit: gebruik “Nu uitdelen”.';
+}
+
+function renderAdminTeams() {
+  const box = $('teamsList');
+  if (!box) return;
+  box.innerHTML = state.teams.map(t => {
+    const cities = state.cities.filter(c => c.owners.includes(t.id));
+    const routes = state.routes.filter(r => r.owner === t.id);
+    return `
+      <div class="row flex flex-wrap items-center justify-between gap-3" style="border-left:4px solid ${t.color}">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <input type="color" value="${t.color}" onchange="setTeamColor(${t.id}, this.value)" title="Kleur van de ploeg (gebruik dezelfde stift!)">
+            <span class="font-extrabold text-base truncate">${esc(t.name)}</span>
+            <button onclick="renameTeam(${t.id})" class="text-xs text-slate-400 hover:text-white">✏️</button>
+          </div>
+          <div class="text-xs text-slate-400 mt-1">
+            Steden (${cities.length}): <span class="text-amber-200">${cities.map(c => esc(c.name)).join(', ') || '—'}</span>
+            · Routes: <span class="text-indigo-300">${routes.length}</span>
+          </div>
+        </div>
+        <div class="flex items-center gap-3">
+          <div class="text-center px-3 py-1 rounded-lg bg-amber-400/10 border border-amber-400/30">
+            <div class="text-[10px] uppercase text-amber-200/80 font-bold">Punten</div>
+            <div class="text-lg font-black text-amber-300 leading-none">${getTeamPoints(t.id)}</div>
+          </div>
+          <div class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-1">
+            <span>🎁</span>
+            <span class="font-black text-emerald-300 min-w-[30px] text-center">${t.gifts}</span>
+            <div class="grid grid-cols-2 gap-1">
+              <button onclick="adjustGifts(${t.id},1)" class="btn-mini plus">+1</button>
+              <button onclick="adjustGifts(${t.id},5)" class="btn-mini plus">+5</button>
+              <button onclick="adjustGifts(${t.id},-1)" class="btn-mini minus">−1</button>
+              <button onclick="adjustGifts(${t.id},-5)" class="btn-mini minus">−5</button>
+            </div>
+          </div>
+          <button onclick="removeTeam(${t.id})" class="text-rose-400 hover:text-rose-200 font-black" title="Ploeg verwijderen">×</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function teamOptions(placeholder) {
+  return `<option value="">${placeholder}</option>` + state.teams.map(t => `<option value="${t.id}">${esc(t.name)} (${t.gifts}🎁)</option>`).join('');
+}
+
+function renderAdminCities() {
+  const box = $('citiesList');
+  if (!box) return;
+  const cnt = $('cityCount'); if (cnt) cnt.textContent = state.cities.length;
+  const list = state.cities.filter(c => !cityFilter || c.name.toLowerCase().includes(cityFilter));
+  box.innerHTML = list.map(c => {
+    const owners = c.owners.map(getTeam).filter(Boolean).map(t => `
+      <span class="badge" style="color:${t.color}">${esc(t.name)}
+        <button onclick="removeCityOwner(${c.id},${t.id})" class="text-rose-400 hover:text-rose-200 ml-1">×</button>
+      </span>`).join(' ');
+    return `
+      <div class="row space-y-2">
+        <div class="flex justify-between items-start gap-2">
+          <div>
+            <div class="font-black">${esc(c.name)}
+              <button onclick="editCity(${c.id})" class="text-xs text-slate-400 hover:text-white ml-1">✏️</button>
+              <button onclick="removeCity(${c.id})" class="text-xs text-rose-400 hover:text-rose-200 ml-1">🗑</button>
+            </div>
+            <div class="text-xs text-slate-400 flex flex-wrap gap-x-3">
+              <span>Prijs <b class="text-amber-300">${c.price}🎁</b></span>
+              <span>Punten <b class="text-amber-300">${c.basePoints * c.level}p</b></span>
+              <span>Productie <b class="text-emerald-300">+${c.baseIncome * c.level}🎁</b></span>
+              <span>Inwoners <b class="text-sky-300">${c.pop ?? '?'} mln</b></span>
+            </div>
+          </div>
+          <span class="badge text-slate-300">Lvl ${c.level}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5 text-xs">
+          <span class="text-slate-400">Eigenaars:</span>
+          ${owners || '<span class="italic text-slate-500">nog geen</span>'}
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="assignSelect-${c.id}" class="input flex-1">${teamOptions(`Verkoop aan ploeg… (−${c.price}🎁)`)}</select>
+          <button onclick="assignCity(${c.id}, $('assignSelect-${c.id}').value)" class="btn btn-emerald">Koop</button>
+        </div>
+        <div class="flex items-center gap-2">
+          <select id="upgradePayer-${c.id}" class="input flex-1">${teamOptions('Upgrade betaald door… (optioneel)')}</select>
+          <button onclick="upgradeCity(${c.id})" class="btn btn-indigo">⮝ Upgrade (−${c.upgradeCost * c.level}🎁)</button>
+        </div>
+      </div>`;
+  }).join('') || '<div class="text-xs text-slate-500 italic">Geen steden gevonden.</div>';
+}
+
+function renderRouteForm() {
+  const a = $('newRouteA'), b = $('newRouteB');
+  if (!a || !b) return;
+  const va = a.value, vb = b.value;
+  const sortedCities = [...state.cities].sort((x, y) => x.name.localeCompare(y.name));
+  const opts = sortedCities.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+  a.innerHTML = opts; b.innerHTML = opts;
+  if (va) a.value = va;
+  b.value = vb || (sortedCities[1]?.id ?? '');
+}
+
+function colorChip(r) {
+  const col = routeColor(r).c;
+  return `<button class="rc" onclick="cycleRouteColor(${r.id})" title="${routeColor(r).n} · klik om te wisselen">${Array.from({ length: r.length }, () => `<i style="background:${col}"></i>`).join('')}</button>`;
+}
+
+function renderAdminRoutes() {
+  const box = $('routesList');
+  if (!box) return;
+  const list = state.routes.filter(r => getCity(r.a) && getCity(r.b)).filter(r => {
+    if (!routeFilter) return true;
+    const owner = r.owner ? getTeam(r.owner)?.name.toLowerCase() : '';
+    return routeName(r).toLowerCase().includes(routeFilter) || (owner || '').includes(routeFilter) || routeColor(r).n.toLowerCase().includes(routeFilter);
+  });
+  box.innerHTML = list.map(r => {
+    const team = r.owner ? getTeam(r.owner) : null;
+    return `
+      <div class="row flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-sm">
+          ${colorChip(r)}
+          <div>
+            <b>${esc(routeName(r))}</b>
+            <div class="text-xs text-slate-400">${routeColor(r).n} · ${routeKm(r)} km · ${r.length}🦌 · <span class="text-amber-300">+${routePts(r)}p</span> (${routeBase(r)} × ${routeMult(r).toFixed(2)}) · ${routePrice(r)}🎁</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          ${team ? `
+            <span class="badge" style="color:${team.color}">${esc(team.name)}</span>
+            <button onclick="completeRoute(${r.id})" class="btn ${r.done ? 'btn-ghost' : 'btn-amber'}">${r.done ? '↩ Heropen' : '✔ Voltooid'}</button>
+            <button onclick="releaseRoute(${r.id})" class="btn btn-ghost">Vrijgeven</button>
+          ` : `
+            <select id="routeBuy-${r.id}" class="input">${teamOptions('Koop voor…')}</select>
+            <button onclick="buyRoute(${r.id})" class="btn btn-emerald">Koop</button>
+          `}
+          <button onclick="removeRoute(${r.id})" class="text-rose-400 hover:text-rose-200 font-black">×</button>
+        </div>
+      </div>`;
+  }).join('') || '<div class="text-xs text-slate-500 italic">Geen routes gevonden.</div>';
+}
+
+function renderLog() {
+  const ul = $('logList');
+  if (!ul) return;
+  ul.innerHTML = state.log.slice(0, 25).map(l => {
+    const t = new Date(l.t).toLocaleTimeString('nl-BE', { hour: '2-digit', minute: '2-digit' });
+    return `<li><span class="text-slate-500">${t}</span> ${esc(l.msg)}</li>`;
+  }).join('') || '<li class="text-slate-500 italic">Nog niets gebeurd.</li>';
+}
+
+// ==========================================================
+// 6. TIMER, TOAST, WEERGAVE
+// ==========================================================
+function updateCountdown() {
+  const el = $('countdown');
+  if (!el) return;
+  const s = state.settings, chip = el.parentElement;
+  if (!s.autoIncome) { el.textContent = 'uit'; chip.classList.remove('urgent'); return; }
+  const sec = Math.ceil(Math.max(0, s.nextIncomeAt - Date.now()) / 1000);
+  el.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  chip.classList.toggle('urgent', sec <= 10);
+}
+
+function tick() {
+  try {
+    if (state.settings.autoIncome && Date.now() >= state.settings.nextIncomeAt) {
+      // Eerst controleren of een ander tabblad al uitgedeeld heeft (voorkomt dubbel uitdelen)
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const stored = JSON.parse(raw);
+        if (stored.settings.nextIncomeAt > state.settings.nextIncomeAt) { state = stored; render(); }
+      }
+      if (Date.now() >= state.settings.nextIncomeAt) processIncome(true);
+    }
+    updateCountdown();
+  } catch (e) { console.error(e); }
+}
+setInterval(tick, 1000);
+
+let toastTimer;
+function showToast(html, ms = 6000, isError = false) {
+  const t = $('toast');
+  if (!t) return;
+  t.innerHTML = html;
+  t.classList.toggle('error', !!isError);
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add('hidden'), ms);
+}
+
 let isBeamerMode = true;
 function toggleView() {
   isBeamerMode = !isBeamerMode;
-  const beamerView = document.getElementById('beamerView');
-  const adminView = document.getElementById('adminView');
-  const toggleText = document.getElementById('viewToggleText');
+  $('beamerView').classList.toggle('hidden', !isBeamerMode);
+  $('adminView').classList.toggle('hidden', isBeamerMode);
+  $('viewToggleText').textContent = isBeamerMode ? 'Naar beheerpaneel' : 'Toon beamerscherm';
+}
 
-  if (isBeamerMode) {
-    beamerView.classList.remove('hidden');
-    adminView.classList.add('hidden');
-    toggleText.innerText = "Naar Beheerpaneel";
-  } else {
-    beamerView.classList.add('hidden');
-    adminView.classList.remove('hidden');
-    toggleText.innerText = "Toon Beamerscherm";
+function toggleFullscreen() {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+function initSnow() {
+  const snow = $('snow');
+  if (!snow) return;
+  for (let i = 0; i < 40; i++) {
+    const f = document.createElement('i');
+    const size = 2 + Math.random() * 4;
+    f.style.cssText = `left:${Math.random() * 100}%;width:${size}px;height:${size}px;opacity:${0.2 + Math.random() * 0.45};animation-duration:${9 + Math.random() * 14}s;animation-delay:${-Math.random() * 20}s`;
+    snow.appendChild(f);
   }
 }
 
-// Eerste start
+// ==========================================================
+// 7. START
+// ==========================================================
+initSnow();
+initMap();
+try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) { /* negeren */ }
 render();
