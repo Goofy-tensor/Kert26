@@ -51,7 +51,7 @@
       <div class="legend-box">
         <div class="legend-title">Routes</div>
         <div id="legendColors" class="flex flex-wrap gap-x-3 gap-y-1"></div>
-        <div class="text-[11px] text-slate-400 mt-1.5">Aantal blokjes = lengte in rendieren · gloed = eigenaar · 🦌 rijdt als een trein van stad naar stad op gekochte routes<br>Onder elke stad: <b class="text-amber-300">punten</b> · <b class="text-emerald-300">extra 🎁 per minuut</b> · 🏰 = aantal steden, ×… = prijsfactor volgende stad</div>
+        <div class="text-[11px] text-slate-400 mt-1.5">Aantal blokjes = lengte in rendieren · gloed = eigenaar · 🦌 rijdt als een trein van stad naar stad op gekochte routes<br>Punten, prijzen en cadeautjes per stad staan in de lijst rechts · 🏰 = aantal steden, ×… = prijsfactor volgende stad</div>
       </div>
     </div>
 
@@ -78,14 +78,14 @@
 
       <div class="panel p-5">
         <h2 class="panel-title text-amber-400 mb-1"><span>🦌</span> Routes</h2>
-        <p class="text-xs text-slate-400 mb-3">Een route verbindt twee naburige steden (een trein rijdt van stad naar stad) en kan maar door één ploeg genomen worden. <b class="text-emerald-300">Routes kosten zelf geen cadeautjes</b>: wie een route neemt, krijgt de steden aan beide uiteinden en betaalt hun prijs (enkel voor steden die de ploeg nog niet heeft). De lengte (aantal rendieren) volgt de afstand in km. Punten = basispunten voor de lengte (2🦌=2p · 3🦌=4p · 4🦌=7p · 5🦌=10p · 6🦌=15p) × een bonus voor het aantal inwoners van de twee steden. Klik op het gekleurde vakje om de kleur van de route te wisselen.</p>
+        <p class="text-xs text-slate-400 mb-3">Een route verbindt twee naburige steden (een trein rijdt van stad naar stad) en kan maar door één ploeg genomen worden. <b class="text-emerald-300">Routes kosten zelf geen cadeautjes</b>: wie een route neemt, krijgt de steden aan beide uiteinden en betaalt hun prijs (enkel voor steden die de ploeg nog niet heeft). De lengte (aantal rendieren) volgt de afstand in km. Punten = basispunten voor de lengte (1🦌=1p · 2🦌=2p · 3🦌=4p · 4🦌=7p · 5🦌=10p · 6🦌=15p) × een bonus voor het aantal inwoners van de twee steden. Klik op het gekleurde vakje om de kleur van de route te wisselen.</p>
 
         <div class="flex flex-wrap items-center gap-2 mb-3 p-2.5 rounded-lg bg-slate-950/50 border border-slate-700/60">
           <span class="text-xs text-slate-400">Nieuwe route:</span>
           <select id="newRouteA" class="input"></select>
           <span>↔</span>
           <select id="newRouteB" class="input"></select>
-          <input id="newRouteLen" type="number" min="2" max="6" placeholder="auto" class="input w-16" title="Lengte in rendieren (leeg = automatisch volgens afstand)">
+          <input id="newRouteLen" type="number" min="1" max="6" placeholder="auto" class="input w-16" title="Lengte in rendieren (leeg = automatisch volgens afstand)">
           <span class="text-xs text-slate-400">🦌</span>
           <button onclick="addRoute()" class="btn btn-amber">+ Route</button>
         </div>

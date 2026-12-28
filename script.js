@@ -1,24 +1,21 @@
 // ==========================================================
 // 1. CONSTANTEN, PROJECTIE & DATA
 // ==========================================================
-const STORAGE_KEY = 'kerstspel_state_v5';
+const STORAGE_KEY = 'kerstspel_state_v9';
 const NS = 'http://www.w3.org/2000/svg';
 const MAP_W = 1400, MAP_H = 1000;
-const TEAM_COLORS = ['#f87171', '#34d399', '#60a5fa', '#fbbf24', '#c084fc', '#f472b6', '#2dd4bf', '#fb923c'];
-
-// 6 routekleuren (= kleur van de rendieren)
+// Er zijn maar 4 kleuren in het spel: routes en ploegen gebruiken dezelfde vier
 const ROUTE_COLORS = [
-  { n: 'Rood',   c: '#ef4444' },
-  { n: 'Blauw',  c: '#3b82f6' },
-  { n: 'Groen',  c: '#22c55e' },
-  { n: 'Geel',   c: '#facc15' },
-  { n: 'Paars',  c: '#a855f7' },
-  { n: 'Oranje', c: '#f97316' }
+  { n: 'Rood',  c: '#ef4444' },
+  { n: 'Blauw', c: '#3b82f6' },
+  { n: 'Groen', c: '#22c55e' },
+  { n: 'Geel',  c: '#facc15' }
 ];
+const TEAM_COLORS = ROUTE_COLORS.map(k => k.c);
 
 // niveau -> [prijs, punten, productie]
-const TIERS = { 1: [10, 8, 4], 2: [14, 12, 5], 3: [18, 16, 7], 4: [24, 22, 9], 5: [28, 30, 10] };
-const KM_PER_REINDEER = 220;
+const TIERS = { 1: [10, 6, 3], 2: [14, 9, 4], 3: [18, 13, 5], 4: [24, 18, 7], 5: [28, 25, 8] };
+const KM_PER_REINDEER = 125;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -38,59 +35,53 @@ function project(lon, lat) {
   return { x: 700 + (lon - 11) * 22, y: 500 + (52 - lat) * 30 };
 }
 
-// Gelijkmatig over Europa verdeeld (geen opeenhoping in het midden) en met evenwichtige niveaus per regio.
+// Bewust compact (Ticket to Ride-gevoel): ±44 steden, met extra dichtheid en lussen in Centraal-Europa, gelijkmatig over Europa verdeeld, met evenwichtige niveaus per regio.
 // naam, lengte, breedte, niveau (1-5), labelrichting (l/r/t/b), inwoners (miljoen, ruwe schatting)
 const CITY_SEED = [
   ['Rovaniemi', 25.73, 66.5, 5, 'r', 0.06],
-  ['Umeå', 20.26, 63.83, 2, 'r', 0.13],
-  ['Trondheim', 10.4, 63.43, 2, 'l', 0.21],
-  ['Helsinki', 24.94, 60.17, 3, 't', 0.66],
-  ['Oslo', 10.75, 59.91, 3, 'b', 0.70],
-  ['Stockholm', 18.07, 59.33, 3, 'r', 0.98],
-  ['Bergen', 5.32, 60.39, 1, 'l', 0.29],
-  ['Kopenhagen', 12.57, 55.68, 3, 'l', 0.65],
-  ['Riga', 24.1, 56.95, 2, 'r', 0.60],
+  ['Stockholm', 18.07, 59.33, 3, 'b', 0.98],
+  ['Oslo', 10.75, 59.91, 2, 't', 0.7],
+  ['Helsinki', 24.94, 60.17, 2, 'l', 0.66],
+  ['Kopenhagen', 12.57, 55.68, 3, 'r', 0.65],
+  ['Riga', 24.1, 56.95, 1, 'r', 0.6],
   ['Sint-Petersburg', 30.3, 59.93, 3, 'r', 5.6],
-  ['Minsk', 27.56, 53.9, 2, 'r', 2.0],
-  ['Gdańsk', 18.65, 54.35, 1, 'r', 0.47],
-  ['Kiev', 30.52, 50.45, 3, 'r', 2.9],
   ['Warschau', 21.01, 52.23, 3, 'r', 1.8],
-  ['Lviv', 24.03, 49.84, 2, 'r', 0.72],
-  ['Odessa', 30.72, 46.48, 2, 'r', 1.0],
+  ['Minsk', 27.56, 53.9, 1, 'r', 2],
+  ['Kiev', 30.52, 50.45, 3, 'r', 2.9],
   ['Berlijn', 13.4, 52.52, 3, 'r', 3.7],
-  ['München', 11.58, 48.14, 2, 'l', 1.5],
-  ['Praag', 14.42, 50.08, 2, 'r', 1.3],
-  ['Brussel', 4.35, 50.85, 3, 'r', 1.2],
-  ['Londen', -0.13, 51.51, 4, 'l', 9.0],
-  ['Manchester', -2.24, 53.48, 2, 'r', 0.55],
-  ['Edinburgh', -3.19, 55.95, 2, 'r', 0.53],
-  ['Dublin', -6.26, 53.35, 2, 'l', 0.55],
-  ['Parijs', 2.35, 48.86, 4, 'b', 2.1],
-  ['Brest', -4.49, 48.39, 1, 'l', 0.14],
-  ['Bordeaux', -0.58, 44.84, 2, 'l', 0.26],
-  ['Lyon', 4.84, 45.76, 2, 't', 0.52],
+  ['München', 11.58, 48.14, 2, 'b', 1.5],
+  ['Wenen', 16.37, 48.21, 3, 'b', 2],
+  ['Londen', -0.13, 51.51, 4, 'l', 9],
+  ['Dublin', -6.26, 53.35, 1, 'r', 0.55],
+  ['Edinburgh', -3.19, 55.95, 1, 'r', 0.53],
+  ['Parijs', 2.35, 48.86, 4, 'r', 2.1],
+  ['Brussel', 4.35, 50.85, 2, 'r', 1.2],
+  ['Bordeaux', -0.58, 44.84, 1, 'l', 0.26],
   ['Marseille', 5.37, 43.3, 2, 'r', 0.87],
-  ['Lissabon', -9.14, 38.72, 3, 'r', 0.55],
-  ['Porto', -8.61, 41.15, 1, 'r', 0.23],
-  ['Madrid', -3.7, 40.42, 3, 'r', 3.3],
-  ['Bilbao', -2.93, 43.26, 1, 'r', 0.35],
-  ['Barcelona', 2.17, 41.39, 3, 'r', 1.6],
-  ['Valencia', -0.38, 39.47, 2, 'r', 0.80],
-  ['Sevilla', -5.98, 37.39, 2, 'r', 0.68],
-  ['Milaan', 9.19, 45.46, 3, 'r', 1.4],
-  ['Rome', 12.5, 41.9, 4, 'b', 2.8],
-  ['Bari', 16.87, 41.12, 2, 'b', 0.32],
-  ['Palermo', 13.36, 38.12, 2, 'r', 0.64],
-  ['Cagliari', 9.12, 39.22, 1, 'b', 0.15],
-  ['Wenen', 16.37, 48.21, 2, 'r', 2.0],
-  ['Zagreb', 15.98, 45.81, 1, 't', 0.77],
-  ['Belgrado', 20.46, 44.79, 2, 'b', 1.4],
+  ['Lissabon', -9.14, 38.72, 2, 'r', 0.55],
+  ['Madrid', -3.7, 40.42, 3, 't', 3.3],
+  ['Barcelona', 2.17, 41.39, 2, 'b', 1.6],
+  ['Sevilla', -5.98, 37.39, 1, 'r', 0.68],
+  ['Milaan', 9.19, 45.46, 2, 'r', 1.4],
+  ['Rome', 12.5, 41.9, 4, 'r', 2.8],
+  ['Palermo', 13.36, 38.12, 1, 'l', 0.64],
+  ['Belgrado', 20.46, 44.79, 2, 'r', 1.4],
   ['Boekarest', 26.1, 44.43, 3, 'r', 1.8],
-  ['Sofia', 23.32, 42.7, 2, 'r', 1.3],
-  ['Tirana', 19.82, 41.33, 1, 'r', 0.42],
-  ['Athene', 23.73, 37.98, 3, 'l', 0.64],
+  ['Sofia', 23.32, 42.7, 1, 'r', 1.3],
+  ['Athene', 23.73, 37.98, 3, 'b', 0.64],
   ['Istanbul', 28.98, 41.01, 3, 'r', 15.5],
-  ['Izmir', 27.14, 38.42, 1, 'r', 0.30]
+  ['Odessa', 30.72, 46.48, 2, 'r', 1],
+  ['Trondheim', 10.4, 63.43, 1, 'l', 0.21],
+  ['Gdańsk', 18.65, 54.35, 1, 'r', 0.47],
+  ['Lyon', 4.84, 45.76, 2, 'r', 0.52],
+  ['Porto', -8.61, 41.15, 1, 'l', 0.23],
+  ['Zagreb', 15.98, 45.81, 1, 'l', 0.77],
+  ['Bergen', 5.32, 60.39, 1, 'l', 0.29],
+  ['Izmir', 27.14, 38.42, 1, 'r', 0.3],
+  ['Umeå', 20.26, 63.83, 2, 'r', 0.13],
+  ['Praag', 14.42, 50.08, 1, 'r', 1.3],
+  ['Boedapest', 19.04, 47.5, 2, 'r', 1.7],
+  ['Zürich', 8.54, 47.38, 1, 't', 0.42]
 ];
 
 // ==========================================================
@@ -105,32 +96,104 @@ function geoKm(a, b) {
   return 2 * R * Math.asin(Math.sqrt(h));
 }
 
-function lengthFromKm(km) { return Math.min(6, Math.max(2, Math.round(km / KM_PER_REINDEER))); }
+function lengthFromKm(km) { return Math.min(6, Math.max(1, Math.round(km / KM_PER_REINDEER))); }
 
-// Gabriel-graaf: lijn A-B bestaat enkel als er geen andere stad "tussen" ligt.
-// Zo loopt een trein altijd van station naar station zonder een derde stad te doorkruisen.
+// Spoornet in Ticket to Ride-stijl: eerst het "relative neighborhood graph" (elke stad heeft minstens
+// een paar buren, niets kruist of loopt door een derde stad), daarna enkele korte extra verbindingen
+// zodat er lussen ontstaan en ploegen om routes moeten strijden. Maximaal 4 routes per stad.
+const EXTRA_ROUTE_RATIO = 1.3, MAX_ROUTES_PER_CITY = 4;
+const CENTRAL = { lon: [8, 21.5], lat: [45, 53] }, CENTRAL_EXTRA_ROUTES = 5;
 function buildRailEdges(cities) {
   const pts = cities.map(cityPos), n = pts.length;
-  const d2 = (i, j) => (pts[i].x - pts[j].x) ** 2 + (pts[i].y - pts[j].y) ** 2;
-  const edges = [];
+  const dist = (i, j) => Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
+  const base = [], extra = [];
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const dij = d2(i, j);
-    let ok = true;
-    for (let k = 0; k < n && ok; k++) {
+    const dij = dist(i, j);
+    let gabriel = true, rng = true;
+    for (let k = 0; k < n; k++) {
       if (k === i || k === j) continue;
-      if (d2(i, k) + d2(j, k) < dij) ok = false;
+      if (dist(i, k) ** 2 + dist(j, k) ** 2 < dij ** 2) gabriel = false;
+      if (Math.max(dist(i, k), dist(j, k)) < dij) rng = false;
     }
-    if (ok) edges.push([i, j]);
+    if (rng) base.push([i, j]); else if (gabriel) extra.push([i, j]);
   }
+  const edges = [...base];
+  const deg = new Array(n).fill(0);
+  base.forEach(([i, j]) => { deg[i]++; deg[j]++; });
+  const target = Math.round(n * EXTRA_ROUTE_RATIO);
+  extra.sort((a, b) => dist(...a) - dist(...b)).forEach(([i, j]) => {
+    if (edges.length < target && deg[i] < MAX_ROUTES_PER_CITY && deg[j] < MAX_ROUTES_PER_CITY) { edges.push([i, j]); deg[i]++; deg[j]++; }
+  });
+  // Centraal-Europa: hier mogen extra lussen bijkomen (meer keuze, meer strijd om routes)
+  const central = i => { const c = cities[i]; return c.lon >= CENTRAL.lon[0] && c.lon <= CENTRAL.lon[1] && c.lat >= CENTRAL.lat[0] && c.lat <= CENTRAL.lat[1]; };
+  const has = (i, j) => edges.some(e => e[0] === i && e[1] === j);
+  let added = 0;
+  extra.filter(([i, j]) => !has(i, j) && central(i) && central(j)).sort((a, b) => dist(...a) - dist(...b)).forEach(([i, j]) => {
+    if (added < CENTRAL_EXTRA_ROUTES && deg[i] < MAX_ROUTES_PER_CITY && deg[j] < MAX_ROUTES_PER_CITY) { edges.push([i, j]); deg[i]++; deg[j]++; added++; }
+  });
   // Zorg dat alles verbonden is (union-find, kortste ontbrekende schakels)
   const parent = cities.map((_, i) => i);
   const find = x => parent[x] === x ? x : (parent[x] = find(parent[x]));
   edges.forEach(([i, j]) => { parent[find(i)] = find(j); });
   const all = [];
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push([i, j, d2(i, j)]);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push([i, j, dist(i, j)]);
   all.sort((a, b) => a[2] - b[2]);
   all.forEach(([i, j]) => { if (find(i) !== find(j)) { edges.push([i, j]); parent[find(i)] = find(j); } });
+  // Elke stad bereikbaar via minstens twee routes, en geen enkele route is de enige toegang tot
+  // een deel van de kaart: valt er een route weg (genomen door een ploeg), dan is er nog een omweg.
+  const linked = (from, to, skip) => {
+    const seen = new Set([from]), todo = [from];
+    while (todo.length) {
+      const x = todo.pop();
+      edges.forEach(e => {
+        if (e === skip) return;
+        const y = e[0] === x ? e[1] : e[1] === x ? e[0] : -1;
+        if (y >= 0 && !seen.has(y)) { seen.add(y); todo.push(y); }
+      });
+    }
+    return to === undefined ? seen : seen.has(to);
+  };
+  const free = (i, j) => !edges.some(e => (e[0] === i && e[1] === j) || (e[0] === j && e[1] === i)) &&
+    !pts.some((p, k) => {
+      if (k === i || k === j) return false;
+      const a = pts[i], b = pts[j], dx = b.x - a.x, dy = b.y - a.y;
+      const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy);
+      return t > 0.05 && t < 0.95 && Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y) < 16;
+    });
+  for (let guard = 0; guard < n; guard++) {
+    const bridge = edges.find(e => !linked(e[0], e[1], e));
+    if (!bridge) break;
+    const side = linked(bridge[0], undefined, bridge);
+    const best = all.filter(([i, j]) => side.has(i) !== side.has(j) && free(i, j))
+      .sort((x, y) => (Math.max(deg[x[0]], deg[x[1]]) >= MAX_ROUTES_PER_CITY) - (Math.max(deg[y[0]], deg[y[1]]) >= MAX_ROUTES_PER_CITY) || x[2] - y[2])[0];
+    if (!best) break;
+    edges.push([best[0], best[1]]); deg[best[0]]++; deg[best[1]]++;
+  }
   return edges;
+}
+
+// Vier kleuren, gelijk verdeeld, en waar mogelijk nooit twee keer dezelfde kleur in één stad
+function colorEdges(edges) {
+  const out = [], count = [0, 0, 0, 0], at = {};
+  let steps = 0;
+  const clashes = (c, [i, j]) => [i, j].filter(x => at[x]?.[c]).length;
+  const place = k => {
+    if (k === edges.length) return true;
+    const e = edges[k];
+    const order = [0, 1, 2, 3].sort((x, y) => clashes(x, e) - clashes(y, e) || count[x] - count[y]);
+    for (const c of order) {
+      // Na veel pogingen mag een kleur toch dubbel voorkomen, zodat het altijd snel klaar is
+      if (clashes(c, e) && steps < 20000) continue;
+      steps++;
+      out[k] = c; count[c]++;
+      e.forEach(x => { at[x] = at[x] || [0, 0, 0, 0]; at[x][c]++; });
+      if (place(k + 1)) return true;
+      count[c]--; e.forEach(x => at[x][c]--);
+    }
+    return false;
+  };
+  place(0);
+  return out;
 }
 
 function buildDefaultState() {
@@ -143,21 +206,16 @@ function buildDefaultState() {
     };
   });
 
-  // Routes + kleuren zo verdelen dat routes die in dezelfde stad samenkomen een andere kleur hebben
-  const used = {};
-  const routes = buildRailEdges(cities).map(([i, j], k) => {
+  const edges = buildRailEdges(cities);
+  const colors = colorEdges(edges);
+  const routes = edges.map(([i, j], k) => {
     const a = cities[i], b = cities[j];
-    const taken = new Set([...(used[a.id] || []), ...(used[b.id] || [])]);
-    let color = [0, 1, 2, 3, 4, 5].find(c => !taken.has(c));
-    if (color === undefined) color = k % 6;
-    (used[a.id] = used[a.id] || new Set()).add(color);
-    (used[b.id] = used[b.id] || new Set()).add(color);
-    return { id: k + 1, a: a.id, b: b.id, length: lengthFromKm(geoKm(a, b)), color, owner: null, done: false };
+    return { id: k + 1, a: a.id, b: b.id, length: lengthFromKm(geoKm(a, b)), color: colors[k], owner: null, done: false };
   });
 
   return {
     settings: { autoIncome: true, intervalMin: 5, nextIncomeAt: Date.now() + 5 * 60000, startGifts: 30, popWeight: 1, cityPriceStep: 0.25 },
-    routePointsMap: { 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 },
+    routePointsMap: { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 },
     teams: [
       { id: 1, name: 'De Vliegende Rendieren', gifts: 30, color: TEAM_COLORS[0] },
       { id: 2, name: 'Kerstelfen United', gifts: 30, color: TEAM_COLORS[1] },
@@ -196,7 +254,7 @@ const getTeam = id => state.teams.find(t => t.id === id);
 const getCity = id => state.cities.find(c => c.id === id);
 const getRoute = id => state.routes.find(r => r.id === id);
 const routeName = r => `${getCity(r.a)?.name ?? '?'} ↔ ${getCity(r.b)?.name ?? '?'}`;
-const routeColor = r => ROUTE_COLORS[(r.color ?? 0) % 6];
+const routeColor = r => ROUTE_COLORS[(r.color ?? 0) % ROUTE_COLORS.length];
 
 // ---------- Puntentelling & prijs van routes ----------
 // Bevolkingsniveau 0-4 per stad
@@ -407,10 +465,20 @@ function addNewCity() {
 
 function removeCity(cityId) {
   const c = getCity(cityId);
-  if (!c || !confirm(`'${c.name}' en alle routes ernaartoe verwijderen?`)) return;
+  if (!c) return;
+  const routes = state.routes.filter(r => r.a === cityId || r.b === cityId);
+  const owned = routes.filter(r => r.owner).length;
+  const msg = `'${c.name}' verwijderen?\n\n` +
+    `• ${routes.length} route${routes.length === 1 ? '' : 's'} naar deze stad worden ook verwijderd` +
+    (owned ? ` (${owned} daarvan zijn al genomen door een ploeg)` : '') + `\n` +
+    `• ${c.owners.length ? `de ${c.owners.length} eigenaar${c.owners.length === 1 ? '' : 's'} verliezen de stad en de punten ervan` : 'de stad heeft nog geen eigenaars'}\n` +
+    `• betaalde cadeautjes worden niet terugbetaald (gebruik +/− bij de ploeg om bij te sturen)`;
+  if (!confirm(msg)) return;
   state.cities = state.cities.filter(x => x.id !== cityId);
   state.routes = state.routes.filter(r => r.a !== cityId && r.b !== cityId);
+  addLog(`Stad ${c.name} verwijderd (${routes.length} routes mee verwijderd)`);
   saveState();
+  showToast(`🗑 <b>${esc(c.name)}</b> verwijderd (${routes.length} routes)`, 3500);
 }
 
 // ---------- Routes ----------
@@ -455,7 +523,7 @@ function releaseRoute(routeId) {
 function cycleRouteColor(routeId) {
   const r = getRoute(routeId);
   if (!r) return;
-  r.color = ((r.color ?? 0) + 1) % 6;
+  r.color = ((r.color ?? 0) + 1) % ROUTE_COLORS.length;
   saveState();
 }
 
@@ -479,9 +547,9 @@ function addRoute() {
   const between = cityOnLine(a, b);
   if (between) { showToast(`🚂 Een trein rijdt van stad naar stad: <b>${esc(between.name)}</b> ligt op deze lijn. Maak twee aparte routes.`, 5000, true); return; }
   const manual = parseInt($('newRouteLen').value);
-  const len = manual ? Math.min(6, Math.max(2, manual)) : lengthFromKm(geoKm(getCity(a), getCity(b)));
+  const len = manual ? Math.min(6, Math.max(1, manual)) : lengthFromKm(geoKm(getCity(a), getCity(b)));
   const id = state.routes.length ? Math.max(...state.routes.map(r => r.id)) + 1 : 1;
-  state.routes.push({ id, a, b, length: len, color: id % 6, owner: null, done: false });
+  state.routes.push({ id, a, b, length: len, color: id % ROUTE_COLORS.length, owner: null, done: false });
   saveState();
 }
 
@@ -505,9 +573,9 @@ function renameTeam(teamId) {
   if (name) { t.name = name; saveState(); }
 }
 
-function setTeamColor(teamId, color) {
+function cycleTeamColor(teamId) {
   const t = getTeam(teamId);
-  if (t) { t.color = color; saveState(); }
+  if (t) { t.color = TEAM_COLORS[(TEAM_COLORS.indexOf(t.color) + 1) % TEAM_COLORS.length]; saveState(); }
 }
 
 function removeTeam(teamId) {
@@ -626,7 +694,7 @@ function renderMap() {
     return `<g style="color:${team.color}"><title>${esc(tip)}</title>
       <path class="route-glow" d="${d}" fill="none" stroke="${team.color}" stroke-opacity=".6" stroke-width="12" stroke-linecap="round"/>
       <path d="${d}" fill="none" stroke="#07131f" stroke-width="8.5"/>
-      ${segs(5.6, 1)}
+      ${segs(5.6, 1).replace(`stroke="${col}"`, `stroke="${team.color}"`)}
       <circle cx="${g.mid.x}" cy="${g.mid.y}" r="10" fill="#07131f" stroke="${team.color}" stroke-width="2.2"/>
       <text x="${g.mid.x}" y="${g.mid.y + 4}" text-anchor="middle" font-size="11.5" font-weight="900" fill="${r.done ? '#fbbf24' : '#f8fafc'}">${r.done ? '✓' : L}</text>
     </g>`;
@@ -636,8 +704,7 @@ function renderMap() {
   citiesLayer.innerHTML = state.cities.map(c => {
     const p = cityPos(c);
     const owners = c.owners.map(getTeam).filter(Boolean);
-    // [dx, y naam, y info, anker]
-    const cfg = { r: [13, -1, 11, 'start'], l: [-13, -1, 11, 'end'], b: [0, 25, 37, 'middle'], t: [0, -27, -15, 'middle'] }[c.label || 'r'];
+    const cfg = { r: [13, 4, 'start'], l: [-13, 4, 'end'], b: [0, 22, 'middle'], t: [0, -14, 'middle'] }[c.label || 'r'];
     const n = owners.length;
     const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — basisprijs ${c.price}🎁 · ${c.basePoints * c.level} punten · +${c.baseIncome * c.level}🎁 per uitdeling (${fmt1(cityPerMin(c))}🎁/min) · level ${c.level}` +
       (n ? ` · eigenaars: ${owners.map(o => o.name).join(', ')}` : '');
@@ -654,8 +721,7 @@ function renderMap() {
         ${ring}
         <circle cx="${p.x}" cy="${p.y}" r="7.6" fill="#07131f"/>
         <text x="${p.x}" y="${p.y + 3.6}" text-anchor="middle" font-size="10" font-weight="900" fill="${n ? '#fbbf24' : '#94a3b8'}">${c.level}</text>
-        <text class="city-label ${n ? 'owned' : ''}" x="${p.x + cfg[0]}" y="${p.y + cfg[1]}" text-anchor="${cfg[3]}">${esc(c.name)}</text>
-        <text class="city-info" x="${p.x + cfg[0]}" y="${p.y + cfg[2]}" text-anchor="${cfg[3]}">${cityInfo(c)}</text>
+        <text class="city-label ${n ? 'owned' : ''}" x="${p.x + cfg[0]}" y="${p.y + cfg[1]}" text-anchor="${cfg[2]}">${esc(c.name)}</text>
       </g>`;
   }).join('');
 }
@@ -872,7 +938,7 @@ function renderAdminTeams() {
       <div class="row flex flex-wrap items-center justify-between gap-3" style="border-left:4px solid ${t.color}">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <input type="color" value="${t.color}" onchange="setTeamColor(${t.id}, this.value)" title="Kleur van de ploeg (gebruik dezelfde stift!)">
+            <button onclick="cycleTeamColor(${t.id})" style="background:${t.color};width:22px;height:22px;border-radius:50%;flex:none" title="Klik om de ploegkleur te wisselen (gebruik dezelfde stift!)"></button>
             <span class="font-extrabold text-base truncate">${esc(t.name)}</span>
             <button onclick="renameTeam(${t.id})" class="text-xs text-slate-400 hover:text-white">✏️</button>
           </div>
@@ -935,7 +1001,7 @@ function renderAdminCities() {
           <div>
             <div class="font-black">${esc(c.name)}
               <button onclick="editCity(${c.id})" class="text-xs text-slate-400 hover:text-white ml-1">✏️</button>
-              <button onclick="removeCity(${c.id})" class="text-xs text-rose-400 hover:text-rose-200 ml-1">🗑</button>
+              <button onclick="removeCity(${c.id})" class="btn btn-mini minus ml-1" title="Stad verwijderen (met haar routes)">🗑 Verwijder</button>
             </div>
             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3">
               <span>Basisprijs <b class="text-amber-300">${c.price}🎁</b></span>
