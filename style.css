@@ -188,7 +188,7 @@ header.sticky { position: sticky; }
   backdrop-filter: blur(6px);
 }
 .citypanel-title { padding: .6rem .8rem .3rem; font-weight: 900; font-size: .85rem; color: #fcd34d; letter-spacing: .08em; text-transform: uppercase; }
-.cp-head, .cp-row { display: grid; grid-template-columns: 1fr 52px 48px 70px; gap: .35rem; align-items: center; padding: .3rem .8rem; }
+.cp-head, .cp-row { display: grid; grid-template-columns: 1fr 48px 70px; gap: .35rem; align-items: center; padding: .3rem .8rem; }
 .cp-head { font-size: .62rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: #94a3b8; border-bottom: 1px solid var(--line); }
 .cp-head span:not(:first-child), .cp-row span:not(:first-child) { text-align: right; }
 .cp-list { flex: 1; overflow-y: auto; }

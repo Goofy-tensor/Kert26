@@ -1,15 +1,15 @@
 // ==========================================================
 // 1. CONSTANTEN, PROJECTIE & DATA
 // ==========================================================
-const STORAGE_KEY = 'kerstspel_state_v9';
+const STORAGE_KEY = 'kerstspel_state_v10';
 const NS = 'http://www.w3.org/2000/svg';
 const MAP_W = 1400, MAP_H = 1000;
 // Er zijn maar 4 kleuren in het spel: routes en ploegen gebruiken dezelfde vier
 const ROUTE_COLORS = [
-  { n: 'Rood',  c: '#ef4444' },
-  { n: 'Blauw', c: '#3b82f6' },
-  { n: 'Groen', c: '#22c55e' },
-  { n: 'Geel',  c: '#facc15' }
+  { n: '♥ Harten',   c: '#ef4444' },  // rood
+  { n: '♠ Schoppen', c: '#3b82f6' },  // blauw
+  { n: '♣ Klaveren', c: '#22c55e' },  // groen
+  { n: '♦ Ruiten',   c: '#facc15' }   // geel
 ];
 const TEAM_COLORS = ROUTE_COLORS.map(k => k.c);
 
@@ -38,11 +38,16 @@ function project(lon, lat) {
 // Bewust compact (Ticket to Ride-gevoel): ±44 steden, met extra dichtheid en lussen in Centraal-Europa, gelijkmatig over Europa verdeeld, met evenwichtige niveaus per regio.
 // naam, lengte, breedte, niveau (1-5), labelrichting (l/r/t/b), inwoners (miljoen, ruwe schatting)
 const CITY_SEED = [
+  ['Amsterdam', 4.9, 52.37, 3, 't', 0.92],
+  ['Hamburg', 9.99, 53.55, 3, 't', 1.9],
+  ['Frankfurt', 8.68, 50.11, 3, 'r', 0.76],
+  ['Krakau', 19.94, 50.06, 2, 'r', 0.8],
+  ['Venetië', 12.32, 45.44, 2, 'r', 0.26],
+  ['Sarajevo', 18.41, 43.86, 1, 'b', 0.28],
+  ['Nice', 7.26, 43.7, 1, 'b', 0.34],
   ['Rovaniemi', 25.73, 66.5, 5, 'r', 0.06],
   ['Stockholm', 18.07, 59.33, 3, 'b', 0.98],
   ['Oslo', 10.75, 59.91, 2, 't', 0.7],
-  ['Helsinki', 24.94, 60.17, 2, 'l', 0.66],
-  ['Kopenhagen', 12.57, 55.68, 3, 'r', 0.65],
   ['Riga', 24.1, 56.95, 1, 'r', 0.6],
   ['Sint-Petersburg', 30.3, 59.93, 3, 'r', 5.6],
   ['Warschau', 21.01, 52.23, 3, 'r', 1.8],
@@ -70,15 +75,9 @@ const CITY_SEED = [
   ['Sofia', 23.32, 42.7, 1, 'r', 1.3],
   ['Athene', 23.73, 37.98, 3, 'b', 0.64],
   ['Istanbul', 28.98, 41.01, 3, 'r', 15.5],
-  ['Odessa', 30.72, 46.48, 2, 'r', 1],
-  ['Trondheim', 10.4, 63.43, 1, 'l', 0.21],
   ['Gdańsk', 18.65, 54.35, 1, 'r', 0.47],
   ['Lyon', 4.84, 45.76, 2, 'r', 0.52],
-  ['Porto', -8.61, 41.15, 1, 'l', 0.23],
   ['Zagreb', 15.98, 45.81, 1, 'l', 0.77],
-  ['Bergen', 5.32, 60.39, 1, 'l', 0.29],
-  ['Izmir', 27.14, 38.42, 1, 'r', 0.3],
-  ['Umeå', 20.26, 63.83, 2, 'r', 0.13],
   ['Praag', 14.42, 50.08, 1, 'r', 1.3],
   ['Boedapest', 19.04, 47.5, 2, 'r', 1.7],
   ['Zürich', 8.54, 47.38, 1, 't', 0.42]
@@ -139,6 +138,13 @@ function buildRailEdges(cities) {
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) all.push([i, j, dist(i, j)]);
   all.sort((a, b) => a[2] - b[2]);
   all.forEach(([i, j]) => { if (find(i) !== find(j)) { edges.push([i, j]); parent[find(i)] = find(j); } });
+  // Weinig steden in het noorden, in ruil voor lange sporen
+  [['Oslo', 'Hamburg'], ['Oslo', 'Amsterdam'], ['Stockholm', 'Gdańsk'], ['Stockholm', 'Riga'], ['Rovaniemi', 'Sint-Petersburg']].forEach(names => {
+    const [i, j] = names.map(name => cities.findIndex(c => c.name === name)).sort((x, y) => x - y);
+    if (i >= 0 && !edges.some(e => e[0] === i && e[1] === j) && deg[i] < MAX_ROUTES_PER_CITY && deg[j] < MAX_ROUTES_PER_CITY) {
+      edges.push([i, j]); deg[i]++; deg[j]++;
+    }
+  });
   // Elke stad bereikbaar via minstens twee routes, en geen enkele route is de enige toegang tot
   // een deel van de kaart: valt er een route weg (genomen door een ploeg), dan is er nog een omweg.
   const linked = (from, to, skip) => {
@@ -295,7 +301,7 @@ function routePurchase(r, team) {
 // Opbrengst van een stad: punten en extra cadeautjes per minuut
 const fmt1 = n => (Math.round(n * 10) / 10).toString().replace('.', ',');
 const cityPerMin = c => c.baseIncome * c.level / (state.settings.intervalMin || 5);
-const cityInfo = c => `${c.basePoints * c.level}p · +${fmt1(cityPerMin(c))}🎁/min`;
+const cityInfo = c => `+${fmt1(cityPerMin(c))}🎁/min`;
 const routeKm = r => { const a = getCity(r.a), b = getCity(r.b); return a && b ? Math.round(geoKm(a, b) / 10) * 10 : 0; };
 
 function addLog(msg) {
@@ -303,10 +309,19 @@ function addLog(msg) {
   state.log = state.log.slice(0, 60);
 }
 
+// Punten komen enkel van gekochte routes, plus wat de spelleiding handmatig toekent
 function getTeamPoints(teamId) {
-  const cityPts = state.cities.filter(c => c.owners.includes(teamId)).reduce((s, c) => s + c.basePoints * c.level, 0);
-  const rPts = state.routes.filter(r => r.owner === teamId && r.done).reduce((s, r) => s + routePts(r), 0);
-  return cityPts + rPts;
+  const rPts = state.routes.filter(r => r.owner === teamId).reduce((s, r) => s + routePts(r), 0);
+  return rPts + (getTeam(teamId)?.bonus || 0);
+}
+
+function givePoints(teamId, value) {
+  const t = getTeam(teamId), n = Math.round(Number(String(value).replace(',', '.')));
+  if (!t || !n) return;
+  t.bonus = (t.bonus || 0) + n;
+  addLog(`${t.name} krijgt ${n > 0 ? '+' : ''}${n}p van de spelleiding`);
+  saveState();
+  showToast(`⭐ <b>${esc(t.name)}</b>: ${n > 0 ? '+' : ''}${n} punten`);
 }
 
 // Controleert of een ploeg kan betalen. Nooit blokkerende dialogen.
@@ -435,13 +450,11 @@ function editCity(cityId) {
   if (!c) return;
   const name = prompt('Naam:', c.name); if (!name) return;
   const price = parseInt(prompt('Aankoopprijs (🎁):', c.price));
-  const pts = parseInt(prompt('Puntenwaarde (basis):', c.basePoints));
   const inc = parseInt(prompt('Productie per uitdeling (basis):', c.baseIncome));
   const up = parseInt(prompt('Upgradekost (× huidig level):', c.upgradeCost));
   const pop = parseFloat(String(prompt('Inwoners in miljoen (bepaalt routepunten):', c.pop ?? 1)).replace(',', '.'));
   c.name = name;
   if (price >= 0) c.price = price;
-  if (pts >= 0) c.basePoints = pts;
   if (inc >= 0) c.baseIncome = inc;
   if (up >= 0) c.upgradeCost = up;
   if (pop >= 0) c.pop = pop;
@@ -452,7 +465,7 @@ function addNewCity() {
   const name = prompt('Naam van de stad:'); if (!name) return;
   const pos = (prompt('Positie als "lengte,breedte" (bv. 4.35,50.85 voor Brussel):', '10,50') || '10,50').split(',').map(parseFloat);
   const price = parseInt(prompt('Aankoopprijs (🎁):', '15')) || 15;
-  const basePoints = parseInt(prompt('Puntenwaarde:', '12')) || 12;
+  const basePoints = 0;
   const baseIncome = parseInt(prompt('Productie per uitdeling:', '5')) || 5;
   const pop = parseFloat(String(prompt('Inwoners in miljoen:', '1')).replace(',', '.')) || 1;
   const id = state.cities.length ? Math.max(...state.cities.map(c => c.id)) + 1 : 1;
@@ -496,9 +509,9 @@ function buyRoute(routeId) {
   r.owner = teamId; r.done = false;
   items.forEach(it => it.city.owners.push(team.id));
   const got = items.length ? items.map(it => `${it.city.name} (${it.price}🎁)`).join(' + ') : 'geen nieuwe steden';
-  addLog(`${team.name} neemt route ${routeName(r)}: ${got}, totaal ${cost} 🎁`);
+  addLog(`${team.name} neemt route ${routeName(r)}: ${got}, totaal ${cost} 🎁, +${routePts(r)}p`);
   saveState();
-  showToast(`🚂 <b>${esc(team.name)}</b> neemt ${esc(routeName(r))}<br>` +
+  showToast(`🚂 <b>${esc(team.name)}</b> neemt ${esc(routeName(r))}<br><span class="text-amber-300">+${routePts(r)} punten</span><br>` +
     (items.length ? `Nieuwe stad${items.length > 1 ? 'en' : ''}: ${items.map(it => `${esc(it.city.name)} <span class="text-amber-300">−${it.price} 🎁</span>`).join(' · ')}` : 'Beide steden waren al van deze ploeg (gratis)'), 4500);
 }
 
@@ -507,10 +520,10 @@ function completeRoute(routeId) {
   if (!r || !r.owner) return;
   r.done = !r.done;
   addLog(r.done
-    ? `${getTeam(r.owner).name} voltooit ${routeName(r)} (+${routePts(r)}p)`
+    ? `${getTeam(r.owner).name} voltooit ${routeName(r)}`
     : `Voltooiing ${routeName(r)} ongedaan gemaakt`);
   saveState();
-  if (r.done) showToast(`🦌 <b>${esc(getTeam(r.owner).name)}</b> voltooit ${esc(routeName(r))}! <span class="text-amber-300">+${routePts(r)} punten</span>`);
+  if (r.done) showToast(`🦌 <b>${esc(getTeam(r.owner).name)}</b> voltooit ${esc(routeName(r))}!`);
 }
 
 function releaseRoute(routeId) {
@@ -600,7 +613,7 @@ function resetRound() {
   if (!confirm('Nieuwe ronde starten? Alle steden en routes worden vrijgegeven en iedere ploeg krijgt opnieuw het startbudget. Ploegen blijven bestaan.')) return;
   state.cities.forEach(c => { c.owners = []; c.level = 1; });
   state.routes.forEach(r => { r.owner = null; r.done = false; });
-  state.teams.forEach(t => { t.gifts = state.settings.startGifts; });
+  state.teams.forEach(t => { t.gifts = state.settings.startGifts; t.bonus = 0; });
   state.settings.nextIncomeAt = Date.now() + state.settings.intervalMin * 60000;
   state.log = [];
   addLog('Nieuwe ronde gestart');
@@ -706,7 +719,7 @@ function renderMap() {
     const owners = c.owners.map(getTeam).filter(Boolean);
     const cfg = { r: [13, 4, 'start'], l: [-13, 4, 'end'], b: [0, 22, 'middle'], t: [0, -14, 'middle'] }[c.label || 'r'];
     const n = owners.length;
-    const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — basisprijs ${c.price}🎁 · ${c.basePoints * c.level} punten · +${c.baseIncome * c.level}🎁 per uitdeling (${fmt1(cityPerMin(c))}🎁/min) · level ${c.level}` +
+    const tip = `${c.name} (${c.pop ?? '?'} mln inwoners) — basisprijs ${c.price}🎁 · +${c.baseIncome * c.level}🎁 per uitdeling (${fmt1(cityPerMin(c))}🎁/min) · level ${c.level}` +
       (n ? ` · eigenaars: ${owners.map(o => o.name).join(', ')}` : '');
 
     // Ring verdeeld in de kleuren van de eigenaars
@@ -875,12 +888,11 @@ function renderCityPanel() {
   const box = $('cityPanelList');
   if (!box) return;
   const step = $('cpStep'); if (step) step.textContent = Math.round((state.settings.cityPriceStep ?? 0.25) * 100);
-  const sorted = [...state.cities].sort((a, b) => (b.basePoints * b.level) - (a.basePoints * a.level) || a.price - b.price || a.name.localeCompare(b.name));
+  const sorted = [...state.cities].sort((a, b) => b.price - a.price || a.name.localeCompare(b.name));
   box.innerHTML = sorted.map(c => {
     const owners = c.owners.map(getTeam).filter(Boolean);
     return `<div class="cp-row ${owners.length ? 'owned' : ''}">
       <span class="cp-name">${owners.map(t => `<i class="cp-dot" style="background:${t.color}"></i>`).join('')}<b>${esc(c.name)}</b></span>
-      <span class="cp-pts">${c.basePoints * c.level}p</span>
       <span class="cp-price">${c.price}🎁</span>
       <span class="cp-gift">+${c.baseIncome * c.level}<small>${fmt1(cityPerMin(c))}/min</small></span>
     </div>`;
@@ -953,6 +965,7 @@ function renderAdminTeams() {
             <div class="text-[10px] uppercase text-amber-200/80 font-bold">Punten</div>
             <div class="text-lg font-black text-amber-300 leading-none">${getTeamPoints(t.id)}</div>
           </div>
+          <input type="number" step="1" placeholder="± punten" class="input w-24" onchange="givePoints(${t.id}, this.value)" title="Typ een aantal punten en druk op Enter (negatief = aftrekken)">
           <div class="flex items-center gap-2 bg-slate-900/70 border border-slate-700 rounded-lg px-2 py-1">
             <span>🎁</span>
             <span class="font-black text-emerald-300 min-w-[30px] text-center">${t.gifts}</span>
@@ -1005,7 +1018,6 @@ function renderAdminCities() {
             </div>
             <div class="text-xs text-slate-400 flex flex-wrap gap-x-3">
               <span>Basisprijs <b class="text-amber-300">${c.price}🎁</b></span>
-              <span>Punten <b class="text-amber-300">${c.basePoints * c.level}p</b></span>
               <span>Productie <b class="text-emerald-300">+${c.baseIncome * c.level}🎁</b> (<b class="text-emerald-300">+${fmt1(cityPerMin(c))}/min</b>)</span>
               <span>Inwoners <b class="text-sky-300">${c.pop ?? '?'} mln</b></span>
             </div>
